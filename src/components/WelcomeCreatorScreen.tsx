@@ -175,7 +175,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
               <div className="space-y-4">
                 <div className="surface-card rounded-3xl p-3">
                   <div className="relative">
-                    <AvatarPreview3D appearance={appearance} focusMode={focusMode} displayName={name.trim() || 'Avatar'} className="h-[390px] sm:h-[440px]" />
+                    <AvatarPreview3D appearance={appearance} focusMode={focusMode} displayName={name.trim() || 'Avatar'} language={language} className="h-[390px] sm:h-[440px]" />
                     <div className="absolute right-3 top-3 flex gap-1 rounded-full bg-white/90 p-1 shadow-sm backdrop-blur">
                       <button type="button" onClick={() => setFocusMode('full')} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold ${focusMode === 'full' ? 'bg-[#0B6E69] text-white' : 'text-slate-700'}`}><Maximize2 className="h-3 w-3" />{t('body')}</button>
                       <button type="button" onClick={() => setFocusMode('face')} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold ${focusMode === 'face' ? 'bg-[#0B6E69] text-white' : 'text-slate-700'}`}><ZoomIn className="h-3 w-3" />{t('face')}</button>
