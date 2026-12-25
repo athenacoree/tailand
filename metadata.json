@@ -1,0 +1,6 @@
+{
+  "name": "Sawasdee",
+  "description": "Simulador de vida diaria, cultura, mercados, negocios y aeropuertos en formato PWA con soporte offline completo y carga instantánea.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
