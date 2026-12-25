@@ -97,8 +97,8 @@ const SwatchRow: React.FC<{
           <button
             key={s.id}
             type="button"
-            title={t(s.label)}
-            aria-label={t(s.label)}
+            title={s.label}
+            aria-label={s.label}
             onClick={() => onChange(s.hex)}
             className={`h-7 w-7 rounded-full transition-transform ${
               active ? 'scale-110 ring-2 ring-[#0B6E69] ring-offset-2' : 'ring-1 ring-slate-900/15'
@@ -182,7 +182,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                       : 'text-slate-700 hover:bg-white/80'
                   }`}
                 >
-                  {g.label}
+                  {t(g.label)}
                 </button>
               ))}
             </div>
@@ -273,7 +273,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                       active ? 'bg-[#0B6E69] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
                     }`}
                   >
-                    <div className="text-[11px] font-semibold leading-tight">{hs.label}</div>
+                    <div className="text-[11px] font-semibold leading-tight">{t(hs.label)}</div>
                     <div className={`text-[9.5px] ${active ? 'text-white/80' : 'text-slate-500'}`}>
                       {hs.hint}
                     </div>
