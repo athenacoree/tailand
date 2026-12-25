@@ -168,6 +168,9 @@ export interface CharacterAppearance {
   tattooColor?: string;
   tattooOpacity?: number; // 0.25 - 1.0
 
+  // User-painted 32x32 face texture cells, serialized locally for offline saves
+  facePixelPaint?: string;
+
   // Live expression & kawaii hand pose
   expression?: AvatarExpressionId;
   handPose?: HandPoseId;
