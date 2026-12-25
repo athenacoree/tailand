@@ -104,7 +104,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B6E69] text-lg font-black text-white shadow-lg shadow-teal-900/15">S</div>
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#0B6E69]">Sawasdee Life 3D</div>
-              <div className="text-[10px] text-slate-500">Thailand · Offline-first world</div>
+              <div className="text-[10px] text-slate-500">{t('tagline')}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -153,7 +153,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
               <div className="grid gap-3 md:grid-cols-3">
                 {[t('imageSlot'), t('imageSlot2'), t('imageSlot3')].map((label, index) => (
                   <div key={label} className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-teal-700/25 bg-white/45 p-4 text-center text-xs font-semibold text-slate-400">
-                    <ImagePlus className="h-6 w-6 text-[#0B6E69]/55" /><span>{label}</span><span className="text-[9px] font-medium uppercase tracking-widest">Image {index + 1} · placeholder</span>
+                    <ImagePlus className="h-6 w-6 text-[#0B6E69]/55" /><span>{label}</span><span className="text-[9px] font-medium uppercase tracking-widest">{t('imageWord')} {index + 1} · {t('placeholderWord')}</span>
                   </div>
                 ))}
               </div>
