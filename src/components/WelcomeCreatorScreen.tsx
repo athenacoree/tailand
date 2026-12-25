@@ -45,6 +45,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
   const [paintOpacity, setPaintOpacity] = useState(0.9);
   const [brushSize, setBrushSize] = useState(1);
   const [showPixelEditor, setShowPixelEditor] = useState(false);
+  const [isPainting, setIsPainting] = useState(false);
 
   const t = (key: string) => translate(language, key);
   const paint: PixelMap = useMemo(() => {
@@ -215,10 +216,10 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
                       <label className="flex min-w-32 flex-1 flex-col gap-1 text-[10px] font-semibold text-slate-600">{t('depth')} · {((appearance.facePixelDepth ?? 0) * 1000).toFixed(0)} mm<input type="range" min="0" max="0.025" step="0.001" value={appearance.facePixelDepth ?? 0} onChange={(e) => handleAppearanceChange({ facePixelDepth: Number(e.target.value) })} className="accent-[#0B6E69]" /></label>
                       <button type="button" onClick={clearPaint} className="rounded-lg bg-rose-50 px-3 py-2 text-[10px] font-bold text-rose-700">{t('clear')}</button>
                     </div>
-                    <div className="mx-auto mt-4 grid w-full max-w-[480px] touch-pan-y overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ gridTemplateColumns: 'repeat(32,minmax(0,1fr))', aspectRatio: '1' }}>
+                    <div onPointerUp={() => setIsPainting(false)} onPointerLeave={() => setIsPainting(false)} className="mx-auto mt-4 grid w-full max-w-[480px] touch-pan-y overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ gridTemplateColumns: 'repeat(32,minmax(0,1fr))', aspectRatio: '1' }}>
                       {Array.from({ length: 1024 }, (_, index) => {
                         const stroke = paint[String(index)];
-                        return <button key={index} type="button" aria-label={`Pixel ${index + 1}`} onClick={() => paintCell(index)} className="aspect-square min-w-0 border-[0.25px] border-slate-200/80" style={{ backgroundColor: stroke?.color ?? '#F8FAFC', opacity: stroke ? Math.max(0.25, stroke.opacity) : 1 }} />;
+                        return <button key={index} type="button" aria-label={`Pixel ${index + 1}`} onPointerDown={() => { setIsPainting(true); paintCell(index); }} onPointerEnter={() => { if (isPainting) paintCell(index); }} onPointerUp={() => setIsPainting(false)} className="aspect-square min-w-0 border-[0.25px] border-slate-200/80" style={{ backgroundColor: stroke?.color ?? '#F8FAFC', opacity: stroke ? Math.max(0.25, stroke.opacity) : 1 }} />;
                       })}
                     </div>
                     <p className="mt-2 text-center text-[9px] text-slate-400">{Object.keys(paint).length} / 1024 cells · {t('localNote')}</p>
