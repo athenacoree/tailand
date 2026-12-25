@@ -78,8 +78,42 @@ const copy: Record<GameLanguage, Record<string, string>> = {
   },
 };
 
+const editorCopy: Record<GameLanguage, Record<string, string>> = {
+  th: {
+    Cuerpo:'ร่างกาย', Cabello:'ผม', Rostro:'ใบหน้า', Tatuajes:'รอยสัก', Expresión:'สีหน้า', Femenino:'หญิง', Masculino:'ชาย', 'No binario':'ไม่ระบุเพศ',
+    'Color libre':'เลือกสีเอง', Aleatorio:'สุ่ม', 'Silueta base':'รูปร่างพื้นฐาน', 'Tono de piel':'สีผิว', Estatura:'ส่วนสูง', 'Grosor del cuerpo':'ความหนาของลำตัว',
+    'Ancho de hombros':'ความกว้างไหล่', Caderas:'สะโพก', 'Tamaño de cabeza':'ขนาดศีรษะ', 'Largo de piernas':'ความยาวขา', 'Grosor de brazos':'ความหนาแขน',
+    'Peinado principal':'ทรงผมหลัก', Flequillo:'หน้าม้า', 'Color base':'สีพื้นฐาน', 'Color de mechones / reflejos':'สีไฮไลต์', 'Mechones (pelo en pelo)':'จำนวนเส้นผม', Volumen:'วอลลุ่ม', 'Altura del cabello':'ความสูงผม',
+    'Estilo de ojos':'รูปทรงตา', 'Color de iris':'สีม่านตา', 'Tamaño ojos':'ขนาดตา', 'Separación ojos':'ระยะห่างตา', 'Altura ojos':'ระดับตา', 'Inclinación ojos':'มุมตา', 'Tamaño pupila':'ขนาดรูม่านตา',
+    Pestañas:'ขนตา', Cejas:'คิ้ว', 'Grosor cejas':'ความหนาคิ้ว', 'Altura cejas':'ระดับคิ้ว', Inclinación:'ความเอียง', Nariz:'จมูก', Tamaño:'ขนาด', Altura:'ระดับ', 'Boca y sonrisa':'ปากและรอยยิ้ม',
+    'Color de labios':'สีริมฝีปาก', 'Rubor en mejillas':'สีแก้ม', Lunar:'ไฝ', 'Tatuaje facial':'รอยสักบนใบหน้า', 'Tatuaje corporal':'รอยสักบนร่างกาย', 'Color de tinta':'สีหมึก', 'Intensidad de tinta':'ความเข้มหมึก',
+    'Expresión facial (guiños y caras kawaii)':'สีหน้าและการขยิบตา', 'Pose de mano (vista previa y selfies)':'ท่ามือสำหรับภาพตัวอย่างและเซลฟี่',
+  },
+  es: {},
+  en: {
+    Cuerpo:'Body', Cabello:'Hair', Rostro:'Face', Tatuajes:'Tattoos', Expresión:'Expression', Femenino:'Female', Masculino:'Male', 'No binario':'Non-binary',
+    'Color libre':'Custom color', Aleatorio:'Randomize', 'Silueta base':'Base silhouette', 'Tono de piel':'Skin tone', Estatura:'Height', 'Grosor del cuerpo':'Body width',
+    'Ancho de hombros':'Shoulder width', Caderas:'Hips', 'Tamaño de cabeza':'Head size', 'Largo de piernas':'Leg length', 'Grosor de brazos':'Arm thickness',
+    'Peinado principal':'Main hairstyle', Flequillo:'Bangs', 'Color base':'Base color', 'Color de mechones / reflejos':'Highlights color', 'Mechones (pelo en pelo)':'Hair strand density', Volumen:'Volume', 'Altura del cabello':'Hair height',
+    'Estilo de ojos':'Eye style', 'Color de iris':'Iris color', 'Tamaño ojos':'Eye size', 'Separación ojos':'Eye spacing', 'Altura ojos':'Eye height', 'Inclinación ojos':'Eye tilt', 'Tamaño pupila':'Pupil size',
+    Pestañas:'Eyelashes', Cejas:'Eyebrows', 'Grosor cejas':'Eyebrow thickness', 'Altura cejas':'Eyebrow height', Inclinación:'Tilt', Nariz:'Nose', Tamaño:'Size', Altura:'Height', 'Boca y sonrisa':'Mouth and smile',
+    'Color de labios':'Lip color', 'Rubor en mejillas':'Cheek blush', Lunar:'Beauty mark', 'Tatuaje facial':'Face tattoo', 'Tatuaje corporal':'Body tattoo', 'Color de tinta':'Ink color', 'Intensidad de tinta':'Ink opacity',
+    'Expresión facial (guiños y caras kawaii)':'Facial expression (winks and kawaii faces)', 'Pose de mano (vista previa y selfies)':'Hand pose (preview and selfies)',
+  },
+  ja: {
+    Cuerpo:'体', Cabello:'髪', Rostro:'顔', Tatuajes:'タトゥー', Expresión:'表情', Femenino:'女性', Masculino:'男性', 'No binario':'ノンバイナリー',
+    'Color libre':'カスタムカラー', Aleatorio:'ランダム', 'Silueta base':'基本シルエット', 'Tono de piel':'肌の色', Estatura:'身長', 'Grosor del cuerpo':'体の幅',
+    'Ancho de hombros':'肩幅', Caderas:'腰幅', 'Tamaño de cabeza':'頭の大きさ', 'Largo de piernas':'脚の長さ', 'Grosor de brazos':'腕の太さ',
+    'Peinado principal':'基本の髪型', Flequillo:'前髪', 'Color base':'ベースカラー', 'Color de mechones / reflejos':'ハイライトカラー', 'Mechones (pelo en pelo)':'髪束の密度', Volumen:'ボリューム', 'Altura del cabello':'髪の高さ',
+    'Estilo de ojos':'目の形', 'Color de iris':'虹彩の色', 'Tamaño ojos':'目の大きさ', 'Separación ojos':'目の間隔', 'Altura ojos':'目の高さ', 'Inclinación ojos':'目の傾き', 'Tamaño pupila':'瞳孔サイズ',
+    Pestañas:'まつ毛', Cejas:'眉', 'Grosor cejas':'眉の太さ', 'Altura cejas':'眉の高さ', Inclinación:'傾き', Nariz:'鼻', Tamaño:'サイズ', Altura:'高さ', 'Boca y sonrisa':'口と笑顔',
+    'Color de labios':'唇の色', 'Rubor en mejillas':'頬の赤み', Lunar:'ほくろ', 'Tatuaje facial':'顔のタトゥー', 'Tatuaje corporal':'体のタトゥー', 'Color de tinta':'インクの色', 'Intensidad de tinta':'インクの濃さ',
+    'Expresión facial (guiños y caras kawaii)':'表情（ウインク・かわいい顔）', 'Pose de mano (vista previa y selfies)':'手のポーズ（プレビュー・自撮り）',
+  },
+};
+
 export function translate(language: GameLanguage, key: string): string {
-  return copy[language][key] ?? copy.en[key] ?? key;
+  return copy[language][key] ?? editorCopy[language][key] ?? editorCopy.es[key] ?? copy.en[key] ?? key;
 }
 
 export function readInitialLanguage(): GameLanguage {
