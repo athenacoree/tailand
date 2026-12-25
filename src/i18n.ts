@@ -23,7 +23,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     enter: 'เข้าสู่ Sawasdee Life', nameError: 'กรุณากรอกชื่อตัวละครอย่างน้อย 2 ตัวอักษร',
     localNote: 'บันทึกในอุปกรณ์นี้ · ไม่ต้องใช้เซิร์ฟเวอร์กลาง', studio: 'สตูดิโอตัวละคร',
     pixelTitle: 'วาดลวดลายบนใบหน้า', pixelDesc: 'เลือกช่องตารางแล้วระบายสีเพื่อเพิ่มรายละเอียดลงบนพื้นผิวใบหน้าของตัวละคร',
-    color: 'สี', opacity: 'ความทึบ', brush: 'ขนาดช่อง', clear: 'ล้างลวดลาย', grid: 'ตารางพิกเซล 32 × 32',
+    color: 'สี', opacity: 'ความทึบ', brush: 'ขนาดช่อง', depth: 'ความนูน 3 มิติ', clear: 'ล้างลวดลาย', grid: 'ตารางพิกเซล 32 × 32',
   },
   es: {
     welcome: 'Bienvenido a Sawasdee Life', eyebrow: 'Simulador de vida 3D ambientado en Tailandia',
@@ -40,7 +40,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     enter: 'Entrar a Sawasdee Life', nameError: 'Escribe un nombre de al menos 2 letras para tu personaje.',
     localNote: 'Guardado en este dispositivo · Sin servidor central', studio: 'Estudio de personaje',
     pixelTitle: 'Pintura de píxeles faciales', pixelDesc: 'Selecciona celdas de la cuadrícula y píntalas para añadir detalles a la textura facial del personaje.',
-    color: 'Color', opacity: 'Opacidad', brush: 'Tamaño de celda', clear: 'Borrar pintura', grid: 'Cuadrícula de píxeles 32 × 32',
+    color: 'Color', opacity: 'Opacidad', brush: 'Tamaño de celda', depth: 'Relieve 3D', clear: 'Borrar pintura', grid: 'Cuadrícula de píxeles 32 × 32',
   },
   en: {
     welcome: 'Welcome to Sawasdee Life', eyebrow: 'A 3D life simulator set in Thailand',
@@ -57,7 +57,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     enter: 'Enter Sawasdee Life', nameError: 'Enter a character name with at least 2 letters.',
     localNote: 'Saved on this device · No central server', studio: 'Character studio',
     pixelTitle: 'Face pixel painting', pixelDesc: 'Select grid cells and paint them to add details to your character’s face texture.',
-    color: 'Color', opacity: 'Opacity', brush: 'Cell size', clear: 'Clear painting', grid: '32 × 32 pixel grid',
+    color: 'Color', opacity: 'Opacity', brush: 'Cell size', depth: '3D relief', clear: 'Clear painting', grid: '32 × 32 pixel grid',
   },
   ja: {
     welcome: 'Sawasdee Life へようこそ', eyebrow: 'タイを舞台にした3Dライフシミュレーター',
@@ -74,7 +74,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     enter: 'Sawasdee Life を始める', nameError: 'キャラクター名を2文字以上入力してください。',
     localNote: 'この端末に保存 · 中央サーバー不要', studio: 'キャラクタースタジオ',
     pixelTitle: '顔のピクセルペイント', pixelDesc: 'グリッドのセルを選んで色を塗り、キャラクターの顔テクスチャに細部を追加します。',
-    color: '色', opacity: '不透明度', brush: 'セルサイズ', clear: 'ペイントを消去', grid: '32 × 32 ピクセルグリッド',
+    color: '色', opacity: '不透明度', brush: 'セルサイズ', depth: '3Dの浮き上がり', clear: 'ペイントを消去', grid: '32 × 32 ピクセルグリッド',
   },
 };
 
