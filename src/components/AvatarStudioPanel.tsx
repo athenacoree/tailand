@@ -307,12 +307,14 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
+            language={language}
             label={t('Color base')}
             swatches={EXTENDED_HAIR_COLORS}
             value={appearance.hairColor}
             onChange={(hex) => onChange({ hairColor: hex })}
           />
           <SwatchRow
+            language={language}
             label={t('Color de mechones / reflejos')}
             swatches={EXTENDED_HAIR_COLORS}
             value={appearance.hairHighlightColor ?? appearance.hairColor}
@@ -374,6 +376,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
+            language={language}
             label={t('Color de iris')}
             swatches={EYE_COLOR_SWATCHES}
             value={appearance.eyeColor ?? '#593722'}
@@ -568,6 +571,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
+            language={language}
             label={t('Color de labios')}
             swatches={LIP_COLOR_SWATCHES}
             value={appearance.lipColor ?? '#DE6C76'}
