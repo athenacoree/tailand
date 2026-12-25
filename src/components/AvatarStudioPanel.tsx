@@ -76,12 +76,13 @@ const SwatchRow: React.FC<{
   swatches: { id: string; label: string; hex: string }[];
   value: string;
   onChange: (hex: string) => void;
-}> = ({ label, swatches, value, onChange }) => (
+  language: GameLanguage;
+}> = ({ label, swatches, value, onChange, language }) => (
   <div>
     <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-600">
       <span>{label}</span>
       <label className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold text-[#0B6E69]">
-        <span>{t('Color libre')}</span>
+        <span>{translate(language, 'Color libre')}</span>
         <input
           type="color"
           value={value}
@@ -189,6 +190,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
+            language={language}
             label={t('Tono de piel')}
             swatches={EXTENDED_SKIN_TONES}
             value={appearance.skinColor}
