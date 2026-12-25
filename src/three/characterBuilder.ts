@@ -933,6 +933,13 @@ function syncFacePixelRelief(char: ArticulatedCharacter, app: CharacterAppearanc
   const key = `${app.facePixelPaint ?? ''}|${depth.toFixed(4)}`;
   if (char.lastFacePixelKey === key) return;
   char.lastFacePixelKey = key;
+  group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
   group.clear();
   if (!depth || !app.facePixelPaint) return;
   try {
