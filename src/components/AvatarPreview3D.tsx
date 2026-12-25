@@ -11,12 +11,14 @@ import {
 } from '../three/characterBuilder';
 import avatarStudioBg from '../assets/images/avatar_studio_bg_1798172556824.jpg';
 import { CharacterAppearance } from '../types/game';
+import { GameLanguage, translate } from '../i18n';
 
 interface AvatarPreview3DProps {
   appearance: CharacterAppearance;
   focusMode?: 'full' | 'face';
   displayName?: string;
   className?: string;
+  language?: GameLanguage;
 }
 
 /** Studio 3D avatar preview turntable supporting full-body & close-up face zoom plus live kawaii poses */
@@ -25,6 +27,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   focusMode = 'full',
   displayName,
   className = '',
+  language = 'es',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const charRef = useRef<ArticulatedCharacter | null>(null);
@@ -272,7 +275,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   if (failed) {
     return (
       <div className="flex h-64 items-center justify-center rounded-3xl bg-slate-100 text-xs text-slate-600">
-        Vista previa 3D no disponible en este navegador.
+        {translate(language, 'previewUnavailable')}
       </div>
     );
   }
@@ -284,7 +287,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     >
       <div ref={mountRef} className="h-full w-full touch-none" />
       <div className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-white/85 px-2.5 py-1 text-[10.5px] font-medium text-slate-700 shadow-sm">
-        Arrastra para girar 360°
+        {translate(language, 'dragToRotate')}
       </div>
     </div>
   );

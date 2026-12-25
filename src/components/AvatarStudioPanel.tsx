@@ -20,11 +20,13 @@ import {
   randomizeAvatar,
 } from '../data/avatarCatalog';
 import { CharacterAppearance, GenderOption, HairStyleId } from '../types/game';
+import { GameLanguage, translate } from '../i18n';
 
 interface AvatarStudioPanelProps {
   appearance: CharacterAppearance;
   onChange: (partial: Partial<CharacterAppearance>) => void;
   onFocusChange?: (mode: 'full' | 'face') => void;
+  language?: GameLanguage;
 }
 
 type StudioTab = 'body' | 'hair' | 'face' | 'tattoos' | 'pose';
@@ -74,12 +76,13 @@ const SwatchRow: React.FC<{
   swatches: { id: string; label: string; hex: string }[];
   value: string;
   onChange: (hex: string) => void;
-}> = ({ label, swatches, value, onChange }) => (
+  language: GameLanguage;
+}> = ({ label, swatches, value, onChange, language }) => (
   <div>
     <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-600">
       <span>{label}</span>
       <label className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold text-[#0B6E69]">
-        <span>Color libre</span>
+        <span>{translate(language, 'Color libre')}</span>
         <input
           type="color"
           value={value}
@@ -95,8 +98,8 @@ const SwatchRow: React.FC<{
           <button
             key={s.id}
             type="button"
-            title={s.label}
-            aria-label={s.label}
+            title={translate(language, s.label)}
+            aria-label={translate(language, s.label)}
             onClick={() => onChange(s.hex)}
             className={`h-7 w-7 rounded-full transition-transform ${
               active ? 'scale-110 ring-2 ring-[#0B6E69] ring-offset-2' : 'ring-1 ring-slate-900/15'
@@ -113,7 +116,9 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
   appearance,
   onChange,
   onFocusChange,
+  language = 'es',
 }) => {
+  const t = (value: string) => translate(language, value);
   const [tab, setTab] = useState<StudioTab>('body');
 
   const selectTab = (next: StudioTab) => {
@@ -146,7 +151,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                 }`}
               >
                 {t.icon}
-                <span>{t.label}</span>
+                <span>{translate(language, t.label)}</span>
               </button>
             );
           })}
@@ -157,7 +162,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           className="tap-spring inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-[11.5px] font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
         >
           <Shuffle className="h-3.5 w-3.5" />
-          <span>Aleatorio</span>
+          <span>{t('Aleatorio')}</span>
         </button>
       </div>
 
@@ -165,7 +170,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
       {tab === 'body' && (
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Silueta base</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Silueta base')}</div>
             <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
               {GENDER_OPTIONS.map((g) => (
                 <button
@@ -178,14 +183,15 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                       : 'text-slate-700 hover:bg-white/80'
                   }`}
                 >
-                  {g.label}
+                  {t(g.label)}
                 </button>
               ))}
             </div>
           </div>
 
           <SwatchRow
-            label="Tono de piel"
+            language={language}
+            label={t('Tono de piel')}
             swatches={EXTENDED_SKIN_TONES}
             value={appearance.skinColor}
             onChange={(hex) => onChange({ skinColor: hex })}
@@ -193,7 +199,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <SliderRow
-              label="Estatura"
+              label={t('Estatura')}
               value={appearance.heightScale ?? 1}
               min={0.86}
               max={1.16}
@@ -201,7 +207,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ heightScale: v })}
             />
             <SliderRow
-              label="Grosor del cuerpo"
+              label={t('Grosor del cuerpo')}
               value={appearance.bodyWidth ?? 1}
               min={0.8}
               max={1.32}
@@ -209,7 +215,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ bodyWidth: v })}
             />
             <SliderRow
-              label="Ancho de hombros"
+              label={t('Ancho de hombros')}
               value={appearance.shoulderWidth ?? 1}
               min={0.84}
               max={1.26}
@@ -217,7 +223,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ shoulderWidth: v })}
             />
             <SliderRow
-              label="Caderas"
+              label={t('Caderas')}
               value={appearance.hipScale ?? 1}
               min={0.82}
               max={1.3}
@@ -225,7 +231,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ hipScale: v })}
             />
             <SliderRow
-              label="Tamaño de cabeza"
+              label={t('Tamaño de cabeza')}
               value={appearance.headScale ?? 1}
               min={0.85}
               max={1.2}
@@ -233,7 +239,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ headScale: v })}
             />
             <SliderRow
-              label="Largo de piernas"
+              label={t('Largo de piernas')}
               value={appearance.legLength ?? 1}
               min={0.88}
               max={1.15}
@@ -241,7 +247,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ legLength: v })}
             />
             <SliderRow
-              label="Grosor de brazos"
+              label={t('Grosor de brazos')}
               value={appearance.armThickness ?? 1}
               min={0.82}
               max={1.28}
@@ -256,7 +262,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
       {tab === 'hair' && (
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Peinado principal</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Peinado principal')}</div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {HAIR_STYLE_CATALOG.map((hs) => {
                 const active = (appearance.hairStyle ?? defaultHair) === hs.id;
@@ -269,7 +275,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                       active ? 'bg-[#0B6E69] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
                     }`}
                   >
-                    <div className="text-[11px] font-semibold leading-tight">{hs.label}</div>
+                    <div className="text-[11px] font-semibold leading-tight">{t(hs.label)}</div>
                     <div className={`text-[9.5px] ${active ? 'text-white/80' : 'text-slate-500'}`}>
                       {hs.hint}
                     </div>
@@ -280,7 +286,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Flequillo</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Flequillo')}</div>
             <div className="flex flex-wrap gap-1.5">
               {BANGS_STYLE_CATALOG.map((b) => {
                 const active = (appearance.hairBangsStyle ?? 'none') === b.id;
@@ -301,13 +307,15 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
-            label="Color base"
+            language={language}
+            label={t('Color base')}
             swatches={EXTENDED_HAIR_COLORS}
             value={appearance.hairColor}
             onChange={(hex) => onChange({ hairColor: hex })}
           />
           <SwatchRow
-            label="Color de mechones / reflejos"
+            language={language}
+            label={t('Color de mechones / reflejos')}
             swatches={EXTENDED_HAIR_COLORS}
             value={appearance.hairHighlightColor ?? appearance.hairColor}
             onChange={(hex) => onChange({ hairHighlightColor: hex })}
@@ -315,7 +323,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <SliderRow
-              label="Mechones (pelo en pelo)"
+              label={t('Mechones (pelo en pelo)')}
               value={appearance.hairStrandDensity ?? 4}
               min={0}
               max={12}
@@ -324,7 +332,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ hairStrandDensity: v })}
             />
             <SliderRow
-              label="Volumen"
+              label={t('Volumen')}
               value={appearance.hairVolume ?? 1}
               min={0.88}
               max={1.28}
@@ -332,7 +340,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ hairVolume: v })}
             />
             <SliderRow
-              label="Altura del cabello"
+              label={t('Altura del cabello')}
               value={appearance.hairOffsetY ?? 0}
               min={-0.03}
               max={0.04}
@@ -348,7 +356,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
       {tab === 'face' && (
         <div className="max-h-[360px] space-y-4 overflow-y-auto pr-1">
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Estilo de ojos</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Estilo de ojos')}</div>
             <div className="grid grid-cols-4 gap-1.5">
               {EYE_STYLE_CATALOG.map((e) => (
                 <button
@@ -368,7 +376,8 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
-            label="Color de iris"
+            language={language}
+            label={t('Color de iris')}
             swatches={EYE_COLOR_SWATCHES}
             value={appearance.eyeColor ?? '#593722'}
             onChange={(hex) => onChange({ eyeColor: hex })}
@@ -376,14 +385,14 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <SliderRow
-              label="Tamaño ojos"
+              label={t('Tamaño ojos')}
               value={appearance.eyeSize ?? 1}
               min={0.78}
               max={1.26}
               onChange={(v) => onChange({ eyeSize: v })}
             />
             <SliderRow
-              label="Separación ojos"
+              label={t('Separación ojos')}
               value={appearance.eyeSpacing ?? 0}
               min={-16}
               max={16}
@@ -392,7 +401,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ eyeSpacing: v })}
             />
             <SliderRow
-              label="Altura ojos"
+              label={t('Altura ojos')}
               value={appearance.eyeOffsetY ?? 0}
               min={-18}
               max={18}
@@ -401,14 +410,14 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               onChange={(v) => onChange({ eyeOffsetY: v })}
             />
             <SliderRow
-              label="Inclinación ojos"
+              label={t('Inclinación ojos')}
               value={appearance.eyeTilt ?? 0}
               min={-0.32}
               max={0.32}
               onChange={(v) => onChange({ eyeTilt: v })}
             />
             <SliderRow
-              label="Tamaño pupila"
+              label={t('Tamaño pupila')}
               value={appearance.pupilSize ?? 1}
               min={0.65}
               max={1.35}
@@ -417,7 +426,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Pestañas</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Pestañas')}</div>
             <div className="grid grid-cols-4 gap-1.5">
               {LASH_STYLE_CATALOG.map((l) => (
                 <button
@@ -437,7 +446,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Cejas</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Cejas')}</div>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
               {BROW_STYLE_CATALOG.map((b) => (
                 <button
@@ -456,7 +465,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
             </div>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <SliderRow
-                label="Grosor cejas"
+                label={t('Grosor cejas')}
                 value={appearance.browThickness ?? 7.5}
                 min={3}
                 max={15}
@@ -465,7 +474,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                 onChange={(v) => onChange({ browThickness: v })}
               />
               <SliderRow
-                label="Altura cejas"
+                label={t('Altura cejas')}
                 value={appearance.browOffsetY ?? 0}
                 min={-16}
                 max={16}
@@ -474,7 +483,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                 onChange={(v) => onChange({ browOffsetY: v })}
               />
               <SliderRow
-                label="Inclinación"
+                label={t('Inclinación')}
                 value={appearance.browTilt ?? 0}
                 min={-0.3}
                 max={0.3}
@@ -485,7 +494,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <div className="mb-1.5 text-[11px] font-medium text-slate-600">Nariz</div>
+              <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Nariz')}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {NOSE_STYLE_CATALOG.map((n) => (
                   <button
@@ -504,14 +513,14 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <SliderRow
-                  label="Tamaño"
+                  label={t('Tamaño')}
                   value={appearance.noseSize ?? 1}
                   min={0.65}
                   max={1.45}
                   onChange={(v) => onChange({ noseSize: v })}
                 />
                 <SliderRow
-                  label="Altura"
+                  label={t('Altura')}
                   value={appearance.noseOffsetY ?? 0}
                   min={-16}
                   max={16}
@@ -523,7 +532,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
             </div>
 
             <div>
-              <div className="mb-1.5 text-[11px] font-medium text-slate-600">Boca y sonrisa</div>
+              <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Boca y sonrisa')}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {MOUTH_STYLE_CATALOG.map((m) => (
                   <button
@@ -542,14 +551,14 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <SliderRow
-                  label="Tamaño"
+                  label={t('Tamaño')}
                   value={appearance.mouthSize ?? 1}
                   min={0.7}
                   max={1.4}
                   onChange={(v) => onChange({ mouthSize: v })}
                 />
                 <SliderRow
-                  label="Altura"
+                  label={t('Altura')}
                   value={appearance.mouthOffsetY ?? 0}
                   min={-14}
                   max={16}
@@ -562,7 +571,8 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <SwatchRow
-            label="Color de labios"
+            language={language}
+            label={t('Color de labios')}
             swatches={LIP_COLOR_SWATCHES}
             value={appearance.lipColor ?? '#DE6C76'}
             onChange={(hex) => onChange({ lipColor: hex })}
@@ -570,7 +580,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <SliderRow
-              label="Rubor en mejillas"
+              label={t('Rubor en mejillas')}
               value={appearance.blushIntensity ?? 0.52}
               min={0}
               max={1}
@@ -593,7 +603,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Lunar</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Lunar')}</div>
             <div className="grid grid-cols-4 gap-1.5">
               {BEAUTY_MARK_CATALOG.map((bm) => (
                 <button
@@ -618,7 +628,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
       {tab === 'tattoos' && (
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Tatuaje facial</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Tatuaje facial')}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {FACE_TATTOO_CATALOG.map((ft) => (
                 <button
@@ -638,7 +648,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-medium text-slate-600">Tatuaje corporal</div>
+            <div className="mb-1.5 text-[11px] font-medium text-slate-600">{t('Tatuaje corporal')}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {BODY_TATTOO_CATALOG.map((bt) => (
                 <button
@@ -659,7 +669,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2.5 text-[11.5px] font-medium text-slate-700 ring-1 ring-slate-200">
-              <span>Color de tinta</span>
+              <span>{t('Color de tinta')}</span>
               <input
                 type="color"
                 value={appearance.tattooColor ?? '#1E293B'}
@@ -668,7 +678,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
               />
             </label>
             <SliderRow
-              label="Intensidad de tinta"
+              label={t('Intensidad de tinta')}
               value={appearance.tattooOpacity ?? 0.78}
               min={0.2}
               max={1}
@@ -685,7 +695,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
               <Sparkles className="h-3.5 w-3.5 text-[#0B6E69]" />
-              <span>Expresión facial (guiños y caras kawaii)</span>
+              <span>{t('Expresión facial (guiños y caras kawaii)')}</span>
             </div>
             <div className="grid grid-cols-4 gap-1.5">
               {EXPRESSION_CATALOG.map((ex) => {
@@ -700,7 +710,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                     }`}
                   >
                     <span className="text-base leading-none">{ex.emoji}</span>
-                    <span>{ex.label}</span>
+                    <span>{t(ex.label)}</span>
                   </button>
                 );
               })}
@@ -724,7 +734,7 @@ export const AvatarStudioPanel: React.FC<AvatarStudioPanelProps> = ({
                     }`}
                   >
                     <span className="text-base leading-none">{hp.emoji}</span>
-                    <span>{hp.label}</span>
+                    <span>{t(hp.label)}</span>
                   </button>
                 );
               })}

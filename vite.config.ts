@@ -32,7 +32,7 @@ export default defineConfig(() => {
           orientation: 'any',
           start_url: './',
           scope: './',
-          lang: 'es',
+          lang: 'th',
           icons: [
             {
               src: 'pwa-192x192.png',

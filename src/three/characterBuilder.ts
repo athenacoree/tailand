@@ -63,6 +63,8 @@ export interface ArticulatedCharacter {
   playerRing?: THREE.Mesh;
   nameSprite?: THREE.Sprite;
   faceOverlay?: THREE.Mesh;
+  facePixelReliefGroup?: THREE.Group;
+  lastFacePixelKey?: string;
   baseScale: number;
   gender: GenderOption;
 }
@@ -830,6 +832,8 @@ export function buildCompositeCharacter(
   });
   const faceOverlay = new THREE.Mesh(faceGeo, faceMat);
   headGroup.add(faceOverlay);
+  const facePixelReliefGroup = new THREE.Group();
+  headGroup.add(facePixelReliefGroup);
 
   const lashesGroup = new THREE.Group();
   lashesGroup.visible = appearance.gender === 'female';
@@ -912,12 +916,78 @@ export function buildCompositeCharacter(
     bodyScaleY: 1,
     lastFaceKey: buildFaceTextureKey(appearance),
     faceOverlay,
+    facePixelReliefGroup,
+    lastFacePixelKey: '',
     baseScale: scale,
     gender: appearance.gender,
   };
 
   syncCharacterAppearance(character, appearance);
   return character;
+}
+
+function syncFacePixelRelief(char: ArticulatedCharacter, app: CharacterAppearance) {
+  const group = char.facePixelReliefGroup;
+  if (!group) return;
+  const depth = Math.max(0, Math.min(0.025, app.facePixelDepth ?? 0));
+  const key = `${app.facePixelPaint ?? ''}|${depth.toFixed(4)}`;
+  if (char.lastFacePixelKey === key) return;
+  char.lastFacePixelKey = key;
+  group.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
+  group.clear();
+  if (!depth || !app.facePixelPaint) return;
+  try {
+    const paint = JSON.parse(app.facePixelPaint) as Record<string, { color: string; opacity: number }>;
+    const radius = 0.159;
+    const phiStart = Math.PI * 0.16;
+    const phiLength = Math.PI * 0.68;
+    const thetaStart = Math.PI * 0.27;
+    const thetaLength = Math.PI * 0.52;
+    const tile = 0.0071;
+    const geometries = new Map<number, THREE.BoxGeometry>();
+    const materials = new Map<string, THREE.MeshStandardMaterial>();
+    for (const [index, stroke] of Object.entries(paint)) {
+      const n = Number(index);
+      if (!Number.isInteger(n) || n < 0 || n >= 1024 || !stroke?.color) continue;
+      const x = n % 32;
+      const y = Math.floor(n / 32);
+      const u = (x + 0.5) / 32;
+      const v = 1 - (y + 0.5) / 32;
+      const phi = phiStart + u * phiLength;
+      const theta = thetaStart + (1 - v) * thetaLength;
+      const normal = new THREE.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)).normalize();
+      const position = new THREE.Vector3(
+        -radius * Math.cos(phi) * Math.sin(theta) * 0.955,
+        radius * Math.cos(theta) * 1.102,
+        radius * Math.sin(phi) * Math.sin(theta) * 0.968
+      ).addScaledVector(normal, depth * 0.5 + 0.0015);
+      const geometryKey = Math.round(depth * 10000);
+      let geometry = geometries.get(geometryKey);
+      if (!geometry) {
+        geometry = new THREE.BoxGeometry(tile, tile, depth);
+        geometries.set(geometryKey, geometry);
+      }
+      const alpha = Math.max(0.15, Math.min(1, Number(stroke.opacity) || 1));
+      const materialKey = `${stroke.color}|${alpha.toFixed(2)}`;
+      let material = materials.get(materialKey);
+      if (!material) {
+        material = new THREE.MeshStandardMaterial({ color: stroke.color, transparent: alpha < 1, opacity: alpha, roughness: 0.68, metalness: 0.02 });
+        materials.set(materialKey, material);
+      }
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.copy(position);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      group.add(mesh);
+    }
+  } catch {
+    group.clear();
+  }
 }
 
 export function syncCharacterAppearance(char: ArticulatedCharacter, app: CharacterAppearance) {
@@ -1008,6 +1078,7 @@ export function syncCharacterAppearance(char: ArticulatedCharacter, app: Charact
     if (prevMap) prevMap.dispose();
   }
 
+  syncFacePixelRelief(char, app);
   char.lashesGroup.visible = app.gender === 'female';
   applyAccessoryToCharacter(char, app.accessoryId);
 }

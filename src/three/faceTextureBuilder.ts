@@ -604,6 +604,24 @@ export function createCustomFaceCanvas(app: CharacterAppearance): HTMLCanvasElem
     expression
   );
 
+  // User-authored pixel details are composited into the real face canvas texture.
+  // This remains entirely client-side and is included in the local save data.
+  if (app.facePixelPaint) {
+    try {
+      const paint = JSON.parse(app.facePixelPaint) as Record<string, { color: string; opacity: number }>;
+      const cell = 512 / 32;
+      for (const [index, stroke] of Object.entries(paint)) {
+        const n = Number(index);
+        if (!Number.isInteger(n) || n < 0 || n >= 1024 || !stroke?.color) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, Number(stroke.opacity) || 0));
+        ctx.fillStyle = stroke.color;
+        ctx.fillRect((n % 32) * cell, Math.floor(n / 32) * cell, cell, cell);
+        ctx.restore();
+      }
+    } catch { /* Ignore malformed local paint data without breaking avatar rendering. */ }
+  }
+
   return c;
 }
 
@@ -639,6 +657,7 @@ export function buildFaceTextureKey(app: CharacterAppearance): string {
     app.tattooColor ?? '',
     (app.tattooOpacity ?? 0.78).toFixed(2),
     app.expression ?? 'normal',
+    app.facePixelPaint ?? '',
   ].join('|');
 }
 
