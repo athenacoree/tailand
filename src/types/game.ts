@@ -170,6 +170,7 @@ export interface CharacterAppearance {
 
   // User-painted 32x32 face texture cells, serialized locally for offline saves
   facePixelPaint?: string;
+  facePixelDepth?: number; // 0 = flat paint, up to 0.025 world units of raised pixel relief
 
   // Live expression & kawaii hand pose
   expression?: AvatarExpressionId;
