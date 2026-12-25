@@ -9,7 +9,7 @@ export const LANGUAGE_OPTIONS: { code: GameLanguage; label: string; native: stri
 
 const copy: Record<GameLanguage, Record<string, string>> = {
   th: {
-    welcome: 'ยินดีต้อนรับสู่ Sawasdee Life', eyebrow: 'เครื่องจำลองชีวิต 3 มิติในประเทศไทย',
+    tagline: 'โลกจำลองที่เล่นแบบออฟไลน์', imageWord: 'ภาพ', placeholderWord: 'พื้นที่ตัวอย่าง', pixelWord: 'พิกเซล', welcome: 'ยินดีต้อนรับสู่ Sawasdee Life', eyebrow: 'เครื่องจำลองชีวิต 3 มิติในประเทศไทย',
     intro: 'สร้างชีวิตของคุณในประเทศไทย สำรวจเมือง พบปะผู้คน และออกแบบตัวละครในแบบของคุณ',
     featureCity: 'สำรวจประเทศไทย', featureCityDesc: 'เดินทางผ่านเมือง ย่านต่าง ๆ ตลาด และสถานที่สำคัญ',
     featureLife: 'สร้างเรื่องราวของคุณ', featureLifeDesc: 'เลือกบ้าน งาน กิจกรรม และเส้นทางชีวิตของคุณ',
@@ -26,7 +26,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     color: 'สี', opacity: 'ความทึบ', brush: 'ขนาดช่อง', depth: 'ความนูน 3 มิติ', clear: 'ล้างลวดลาย', grid: 'ตารางพิกเซล 32 × 32',
   },
   es: {
-    welcome: 'Bienvenido a Sawasdee Life', eyebrow: 'Simulador de vida 3D ambientado en Tailandia',
+    tagline: 'Mundo simulado preparado para jugar sin conexión', imageWord: 'Imagen', placeholderWord: 'Espacio reservado', pixelWord: 'Píxel', welcome: 'Bienvenido a Sawasdee Life', eyebrow: 'Simulador de vida 3D ambientado en Tailandia',
     intro: 'Construye tu propia vida en Tailandia. Explora ciudades, conoce lugares y diseña un personaje a tu manera.',
     featureCity: 'Explora Tailandia', featureCityDesc: 'Recorre ciudades, barrios, mercados y lugares emblemáticos.',
     featureLife: 'Crea tu historia', featureLifeDesc: 'Elige hogar, trabajo, actividades y tu propio camino.',
@@ -43,7 +43,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     color: 'Color', opacity: 'Opacidad', brush: 'Tamaño de celda', depth: 'Relieve 3D', clear: 'Borrar pintura', grid: 'Cuadrícula de píxeles 32 × 32',
   },
   en: {
-    welcome: 'Welcome to Sawasdee Life', eyebrow: 'A 3D life simulator set in Thailand',
+    tagline: 'Offline-ready simulated world', imageWord: 'Image', placeholderWord: 'Placeholder', pixelWord: 'Pixel', welcome: 'Welcome to Sawasdee Life', eyebrow: 'A 3D life simulator set in Thailand',
     intro: 'Build your own life in Thailand. Explore cities, discover places, and design a character that feels like yours.',
     featureCity: 'Explore Thailand', featureCityDesc: 'Travel through cities, neighborhoods, markets, and landmarks.',
     featureLife: 'Create your story', featureLifeDesc: 'Choose a home, a career, activities, and your own path.',
@@ -60,7 +60,7 @@ const copy: Record<GameLanguage, Record<string, string>> = {
     color: 'Color', opacity: 'Opacity', brush: 'Cell size', depth: '3D relief', clear: 'Clear painting', grid: '32 × 32 pixel grid',
   },
   ja: {
-    welcome: 'Sawasdee Life へようこそ', eyebrow: 'タイを舞台にした3Dライフシミュレーター',
+    tagline: 'オフライン対応のシミュレーション世界', imageWord: '画像', placeholderWord: '仮置きスペース', pixelWord: 'ピクセル', welcome: 'Sawasdee Life へようこそ', eyebrow: 'タイを舞台にした3Dライフシミュレーター',
     intro: 'タイで自分だけの人生を始めましょう。街を探索し、場所を訪れ、自分らしいキャラクターを作成できます。',
     featureCity: 'タイを探索', featureCityDesc: '都市、街並み、市場、名所を巡りましょう。',
     featureLife: '自分の物語を作る', featureLifeDesc: '住まい、仕事、アクティビティ、人生の道を選びましょう。',
