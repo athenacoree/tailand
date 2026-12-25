@@ -76,7 +76,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
     handleAppearanceChange({ facePixelPaint: JSON.stringify(next) });
   };
 
-  const clearPaint = () => handleAppearanceChange({ facePixelPaint: '{}' });
+  const clearPaint = () => handleAppearanceChange({ facePixelPaint: '{}', facePixelDepth: 0 });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,6 +212,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
                       <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">{t('color')}<input type="color" value={paintColor} onChange={(e) => setPaintColor(e.target.value)} className="h-8 w-10 cursor-pointer rounded-lg border-0 bg-transparent" /></label>
                       <label className="flex min-w-32 flex-1 flex-col gap-1 text-[10px] font-semibold text-slate-600">{t('opacity')} · {Math.round(paintOpacity * 100)}%<input type="range" min="0.1" max="1" step="0.05" value={paintOpacity} onChange={(e) => setPaintOpacity(Number(e.target.value))} className="accent-[#0B6E69]" /></label>
                       <label className="flex items-center gap-2 text-[10px] font-semibold text-slate-600">{t('brush')}<select value={brushSize} onChange={(e) => setBrushSize(Number(e.target.value))} className="rounded-lg bg-slate-100 px-2 py-1.5"><option value="1">1 × 1</option><option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option></select></label>
+                      <label className="flex min-w-32 flex-1 flex-col gap-1 text-[10px] font-semibold text-slate-600">{t('depth')} · {((appearance.facePixelDepth ?? 0) * 1000).toFixed(0)} mm<input type="range" min="0" max="0.025" step="0.001" value={appearance.facePixelDepth ?? 0} onChange={(e) => handleAppearanceChange({ facePixelDepth: Number(e.target.value) })} className="accent-[#0B6E69]" /></label>
                       <button type="button" onClick={clearPaint} className="rounded-lg bg-rose-50 px-3 py-2 text-[10px] font-bold text-rose-700">{t('clear')}</button>
                     </div>
                     <div className="mx-auto mt-4 grid w-full max-w-[480px] touch-pan-y overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ gridTemplateColumns: 'repeat(32,minmax(0,1fr))', aspectRatio: '1' }}>
