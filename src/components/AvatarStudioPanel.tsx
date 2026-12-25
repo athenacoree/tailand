@@ -98,8 +98,8 @@ const SwatchRow: React.FC<{
           <button
             key={s.id}
             type="button"
-            title={s.label}
-            aria-label={s.label}
+            title={translate(language, s.label)}
+            aria-label={translate(language, s.label)}
             onClick={() => onChange(s.hex)}
             className={`h-7 w-7 rounded-full transition-transform ${
               active ? 'scale-110 ring-2 ring-[#0B6E69] ring-offset-2' : 'ring-1 ring-slate-900/15'
