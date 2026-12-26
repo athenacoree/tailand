@@ -28,7 +28,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [partnerId, setPartnerId] = useState('');
   const [contractShareA, setContractShareA] = useState('50');
   const [propertyTitle, setPropertyTitle] = useState('');
-  const [propertyRegion, setPropertyRegion] = useState(gameState.currentRegion);
+  const [propertyRegion, setPropertyRegion] = useState<string>(gameState.currentRegion);
   const [contractForProperty, setContractForProperty] = useState('');
   const [casePartnerId, setCasePartnerId] = useState('');
   const [caseContractId, setCaseContractId] = useState('');
