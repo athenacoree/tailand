@@ -1,10 +1,8 @@
 # Avatar model assets
 
-Place the two rigged GLB files in this folder with these exact names:
+Optimized rigged GLB files stored under this folder:
 
-- `male.glb` — male avatar model.
-- `female.glb` — female avatar model.
+- `man-base-character-rigged.glb` (~571 KB, ~22k triangles, repaired PBR material, `walk`/`run` clips)
+- `woman-base-character-rigged.glb` (~885 KB, ~22.5k triangles, WebP PBR textures, `walk`/`run` clips)
 
-The game loads them from `/assets/avatars/male.glb` and `/assets/avatars/female.glb`.
-
-Keep the files as binary `.glb` files; do not rename them or upload them as Git LFS pointers. The source models include a rig and `walk` / `run` animations.
+These are served from `./assets/avatars/...` and cached automatically by the Service Worker (`sawasdee-avatar-models-v2`).

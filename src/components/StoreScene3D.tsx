@@ -10,6 +10,7 @@ import {
   animateCharacterWalk,
   animatePlayerMarker,
 } from '../three/characterBuilder';
+import { useAvatarReadyUpgrade } from '../hooks/useAvatarReadyUpgrade';
 import { resolveCollisions } from '../three/collision';
 import { buildStoreScene, StoreSceneHandles } from '../three/storeBuilder';
 import { CharacterAppearance } from '../types/game';
@@ -78,6 +79,7 @@ export const StoreScene3D: React.FC<StoreScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+  useAvatarReadyUpgrade(() => handlesRef.current?.player, appearance);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

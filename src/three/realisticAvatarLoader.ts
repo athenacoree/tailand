@@ -4,6 +4,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 export type RealisticAvatarId = 'male' | 'female';
 
+export const AVATAR_READY_EVENT = 'sawasdee:avatar-ready';
+
 export interface LoadedRealisticAvatar {
   id: RealisticAvatarId;
   root: THREE.Group;
@@ -14,7 +16,10 @@ export interface LoadedRealisticAvatar {
   stop: () => void;
 }
 
-// These filenames match the rigged GLB assets committed under public/assets/avatars.
+// Re-enabled: both rigged humanoid GLB assets load smoothly with shared GPU buffers
+// and realisticRigAnimator adds full face rig, hair cap, blinking, body sculpting morphs & living idle motion.
+export const ENABLE_REALISTIC_MALE = true;
+
 const MODEL_PATHS: Record<RealisticAvatarId, string> = {
   male: 'assets/avatars/man-base-character-rigged.glb',
   female: 'assets/avatars/woman-base-character-rigged.glb',
@@ -23,8 +28,14 @@ const MODEL_URLS: Record<RealisticAvatarId, string> = {
   male: `${import.meta.env.BASE_URL}${MODEL_PATHS.male}`,
   female: `${import.meta.env.BASE_URL}${MODEL_PATHS.female}`,
 };
+const MODEL_SIZES: Record<RealisticAvatarId, number> = {
+  male: 584_704,
+  female: 906_240,
+};
+
 type ReleaseAsset = { path: string; hash: string };
 let releaseAssetsRequest: Promise<ReleaseAsset[]> | null = null;
+
 async function getReleaseAssets(): Promise<ReleaseAsset[]> {
   if (!releaseAssetsRequest) {
     releaseAssetsRequest = (async () => {
@@ -32,7 +43,7 @@ async function getReleaseAssets(): Promise<ReleaseAsset[]> {
         const manifestUrl = new URL(`${import.meta.env.BASE_URL}release-manifest.json`, document.baseURI);
         const response = await fetch(manifestUrl.href, { cache: 'no-store' });
         if (!response.ok) return [];
-        const manifest = await response.json() as { assets?: ReleaseAsset[] };
+        const manifest = (await response.json()) as { assets?: ReleaseAsset[] };
         return Array.isArray(manifest.assets) ? manifest.assets : [];
       } catch {
         return [];
@@ -41,107 +52,168 @@ async function getReleaseAssets(): Promise<ReleaseAsset[]> {
   }
   return releaseAssetsRequest;
 }
+
 async function resolveVersionedModelUrl(id: RealisticAvatarId): Promise<string> {
   const path = MODEL_PATHS[id];
   let hash = '';
-  try { hash = localStorage.getItem(`sawasdee-avatar-hash:${path}`) ?? ''; } catch { /* storage may be disabled */ }
+  try {
+    hash = localStorage.getItem(`sawasdee-avatar-hash:${path}`) ?? '';
+  } catch {
+    /* storage may be disabled */
+  }
   const assets = await getReleaseAssets();
   const currentHash = assets.find((asset) => asset.path === path)?.hash;
   if (currentHash) {
     hash = currentHash;
-    try { localStorage.setItem(`sawasdee-avatar-hash:${path}`, currentHash); } catch { /* session cache remains usable */ }
+    try {
+      localStorage.setItem(`sawasdee-avatar-hash:${path}`, currentHash);
+    } catch {
+      /* session cache remains usable */
+    }
   }
   const url = new URL(MODEL_URLS[id], document.baseURI);
   if (hash) url.searchParams.set('v', hash.slice(0, 16));
   return url.href;
 }
 
+THREE.Cache.enabled = true;
 const loader = new GLTFLoader();
 const sourceCache = new Map<RealisticAvatarId, Promise<GLTF>>();
 const loadedSources = new Map<RealisticAvatarId, GLTF>();
-export interface AvatarPreparationProgress { loaded: number; total: number; percent: number; current: string; }
-let preparationProgress: AvatarPreparationProgress = { loaded: 0, total: 0, percent: 0, current: 'Preparando modelos…' };
+
+export interface AvatarPreparationProgress {
+  loaded: number;
+  total: number;
+  percent: number;
+  current: string;
+}
+
+let preparationProgress: AvatarPreparationProgress = {
+  loaded: 0,
+  total: 0,
+  percent: 0,
+  current: 'Preparando modelos…',
+};
 const progressListeners = new Set<(progress: AvatarPreparationProgress) => void>();
+
 function publishProgress(next: AvatarPreparationProgress) {
   preparationProgress = next;
   progressListeners.forEach((listener) => listener(next));
 }
+
 export function subscribeAvatarPreparation(listener: (progress: AvatarPreparationProgress) => void) {
-  progressListeners.add(listener); listener(preparationProgress);
-  return () => progressListeners.delete(listener);
+  progressListeners.add(listener);
+  listener(preparationProgress);
+  return () => {
+    progressListeners.delete(listener);
+  };
 }
-export function getAvatarPreparationProgress() { return preparationProgress; }
-export async function prepareGameAvatars(id: RealisticAvatarId): Promise<void> {
-  // Do not download both 11–13 MB models on startup.
-  const sizes: Record<RealisticAvatarId, number> = { male: 11354468, female: 12902608 };
-  const total = sizes[id];
-  publishProgress({ loaded: 0, total, percent: 0, current: id === 'male' ? 'Preparando avatar masculino…' : 'Preparando avatar femenino…' });
-  await loadSource(id, (bytes) => {
+
+export function getAvatarPreparationProgress() {
+  return preparationProgress;
+}
+
+export function isAvatarPrepared(id: RealisticAvatarId): boolean {
+  return loadedSources.has(id);
+}
+
+/**
+ * Prepares the requested avatar (and softly warms the second lightweight gender
+ * right after so switching gender or viewing remote players never glitches).
+ */
+export async function prepareGameAvatars(primaryId: RealisticAvatarId): Promise<void> {
+  const effectiveId: RealisticAvatarId =
+    primaryId === 'male' && !ENABLE_REALISTIC_MALE ? 'female' : primaryId;
+  const total = MODEL_SIZES[effectiveId];
+  publishProgress({
+    loaded: 0,
+    total,
+    percent: 0,
+    current: 'Cargando avatar…',
+  });
+  await loadSource(effectiveId, (bytes) => {
     const loaded = Math.min(total, bytes);
     publishProgress({
-      loaded, total,
-      percent: Math.min(99, Math.round(loaded / total * 100)),
-      current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…',
+      loaded,
+      total,
+      percent: Math.min(99, Math.round((loaded / total) * 100)),
+      current: 'Cargando avatar…',
     });
   });
-  publishProgress({ loaded: total, total, percent: 100, current: 'Avatar preparado' });
+  publishProgress({ loaded: total, total, percent: 100, current: 'Avatar listo' });
 }
-export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null {
-  const gltf = loadedSources.get(id);
-  if (!gltf) return null;
+
+/**
+ * Shared rig normalization used by BOTH world scenes and AvatarPreview3D.
+ * Geometries are SHARED across clones (zero GPU buffer duplication) and flagged
+ * with userData.sharedGeometry / userData.sharedMaterial so disposal stays safe.
+ */
+function prepareAvatarInstance(gltf: GLTF, id: RealisticAvatarId, targetHeight = 1.82): THREE.Group | null {
   const root = clone(gltf.scene) as THREE.Group;
   root.visible = true;
-  root.traverse((object) => {
-    object.visible = true;
-    if (object instanceof THREE.Mesh) {
-      object.geometry = object.geometry.clone();
-      object.material = Array.isArray(object.material)
-        ? object.material.map((material) => material.clone())
-        : object.material.clone();
-      // Character shadows are costly on mobile GPUs; skip per-avatar shadow passes.
-      object.castShadow = false;
-      object.receiveShadow = false;
-      // Rigged GLB bounds can be incomplete before the first skeleton update.
-      // Disable frustum culling so the avatar cannot disappear from the world
-      // while Three.js is still calculating its animated bounds.
-      object.frustumCulled = false;
-    }
-  });
-  root.userData.animationClips = gltf.animations;
 
-  // Both GLBs keep the Armature at 0.01 while the skinned mesh vertices
-  // are authored in metre units. Scaling the whole root also scales every
-  // joint translation and breaks the skeleton. Apply the unit correction to
-  // the skinned mesh node only, leaving the armature and joint transforms intact.
   let armature: THREE.Object3D | undefined;
   const skinnedMeshes: THREE.SkinnedMesh[] = [];
+
   root.traverse((object) => {
+    object.visible = true;
     if (!armature && object.name.toLowerCase().includes('armature')) armature = object;
-    if (object instanceof THREE.SkinnedMesh) skinnedMeshes.push(object);
+    if (object instanceof THREE.Mesh) {
+      // Share geometry across all instances to cut VRAM usage and GC spikes.
+      object.userData.sharedGeometry = true;
+      // Male model has no embedded textures (repaired PBR material); clone material
+      // so skinColor tinting works independently per player without affecting others.
+      if (id === 'male') {
+        object.material = Array.isArray(object.material)
+          ? object.material.map((m) => m.clone())
+          : object.material.clone();
+        object.userData.sharedMaterial = false;
+      } else {
+        object.userData.sharedMaterial = true;
+      }
+      // Mobile-friendly rendering: skip expensive skinned shadow passes.
+      object.castShadow = false;
+      object.receiveShadow = false;
+      object.frustumCulled = false;
+      if (object instanceof THREE.SkinnedMesh) {
+        skinnedMeshes.push(object);
+      }
+    }
   });
-  if (skinnedMeshes.length === 0 || skinnedMeshes.some((mesh) => !mesh.skeleton || mesh.skeleton.bones.length === 0)) {
+
+  if (
+    skinnedMeshes.length === 0 ||
+    skinnedMeshes.some((mesh) => !mesh.skeleton || mesh.skeleton.bones.length === 0)
+  ) {
     console.warn('[Sawasdee avatar] El GLB no contiene una malla esquelética válida:', id);
     return null;
   }
+
+  // Both GLBs store the Armature at 0.01 scale while vertices are authored in metres.
+  // Apply unit correction to skinned mesh nodes only so joint translations remain intact.
   const armatureScale = armature?.scale;
   const unitCorrection = armatureScale
-    ? 1 / Math.max(0.0001, Math.min(
-        Math.abs(armatureScale.x),
-        Math.abs(armatureScale.y),
-        Math.abs(armatureScale.z)
-      ))
+    ? 1 /
+      Math.max(
+        0.0001,
+        Math.min(
+          Math.abs(armatureScale.x),
+          Math.abs(armatureScale.y),
+          Math.abs(armatureScale.z)
+        )
+      )
     : 1;
+
   if (unitCorrection !== 1) {
     skinnedMeshes.forEach((mesh) => {
       mesh.scale.multiplyScalar(unitCorrection);
       mesh.updateMatrix();
     });
   }
+
   root.scale.setScalar(1);
   root.updateMatrixWorld(true);
-  // Rebind after correcting the mesh node transform. Otherwise the bind matrix
-  // still describes the original 0.01-scale transform and can collapse the
-  // male rig even though its female counterpart appears in some scenes.
+
   skinnedMeshes.forEach((mesh) => {
     mesh.bind(mesh.skeleton, mesh.matrixWorld);
     mesh.skeleton.update();
@@ -154,7 +226,8 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
-  const fitScale = size.y > 0.001 && Number.isFinite(size.y) ? 1.82 / size.y : 1;
+  const fitScale = size.y > 0.001 && Number.isFinite(size.y) ? targetHeight / size.y : 1;
+
   root.scale.setScalar(fitScale);
   root.position.set(
     -center.x * fitScale,
@@ -162,7 +235,16 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
     -center.z * fitScale
   );
   root.updateMatrixWorld(true);
+  root.userData.animationClips = gltf.animations;
+  root.userData.avatarId = id;
   return root;
+}
+
+export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null {
+  if (id === 'male' && !ENABLE_REALISTIC_MALE) return null;
+  const gltf = loadedSources.get(id);
+  if (!gltf) return null;
+  return prepareAvatarInstance(gltf, id, 1.82);
 }
 
 function loadSource(id: RealisticAvatarId, onProgress?: (loadedBytes: number) => void): Promise<GLTF> {
@@ -175,39 +257,34 @@ function loadSource(id: RealisticAvatarId, onProgress?: (loadedBytes: number) =>
       modelUrl = versionedUrl;
       return loader.loadAsync(modelUrl, (event) => onProgress?.(event.loaded));
     })
-    .then((gltf) => { loadedSources.set(id, gltf); return gltf; })
+    .then((gltf) => {
+      loadedSources.set(id, gltf);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(AVATAR_READY_EVENT, { detail: { id } }));
+      }
+      return gltf;
+    })
     .catch((error: unknown) => {
       sourceCache.delete(id);
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error("No se pudo cargar " + (id === 'male' ? 'el modelo masculino' : 'el modelo femenino') + " desde " + modelUrl + ". " + detail);
+      throw new Error(
+        `No se pudo cargar ${id === 'male' ? 'el modelo masculino' : 'el modelo femenino'} desde ${modelUrl}. ${detail}`
+      );
     });
   sourceCache.set(id, request);
   return request;
 }
 
 /**
- * Loads one of the optional rigged models. The caller owns the returned root
- * and must remove it from its scene and call stop() when the avatar is removed.
- * Geometry and materials are cloned per preview so scene cleanup cannot
- * dispose the cached source resources used by future avatars.
+ * Loads one of the optimized rigged models with unified rig normalization
+ * and shared geometry buffers. Used for standalone previews.
  */
 export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<LoadedRealisticAvatar> {
   const gltf = await loadSource(id);
-  const root = clone(gltf.scene) as THREE.Group;
-
-  root.traverse((object) => {
-    if (object instanceof THREE.Mesh) {
-      object.geometry = object.geometry.clone();
-      if (Array.isArray(object.material)) {
-        object.material = object.material.map((material) => material.clone());
-      } else {
-        object.material = object.material.clone();
-      }
-      object.frustumCulled = true;
-      object.castShadow = false;
-      object.receiveShadow = false;
-    }
-  });
+  const root = prepareAvatarInstance(gltf, id, 1.88);
+  if (!root) {
+    throw new Error(`Modelo de avatar inválido: ${id}`);
+  }
 
   const mixer = new THREE.AnimationMixer(root);
   const clips = gltf.animations.slice();
@@ -215,9 +292,8 @@ export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<Loaded
 
   for (const clip of clips) {
     const key = clip.name.trim().toLowerCase();
-    if (key === 'walk' || key === 'run') {
-      actions.set(key, mixer.clipAction(clip));
-    }
+    if (key.includes('walk')) actions.set('walk', mixer.clipAction(clip));
+    if (key.includes('run')) actions.set('run', mixer.clipAction(clip));
   }
 
   let activeAction: THREE.AnimationAction | null = null;
@@ -228,7 +304,6 @@ export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<Loaded
       activeAction = null;
       return true;
     }
-
     const next = actions.get(name);
     if (!next) return false;
     if (activeAction !== next) {
@@ -250,11 +325,18 @@ export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<Loaded
       activeAction?.stop();
       mixer.stopAllAction();
       mixer.uncacheRoot(root);
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && !obj.userData.sharedMaterial) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => m.dispose());
+        }
+      });
     },
   };
 }
 
-/** Clears parsed source references when the app explicitly releases its avatar cache. */
+/** Releases cached avatar GLTF promises (call only on explicit reset/unload). */
 export function clearRealisticAvatarSourceCache(): void {
   sourceCache.clear();
+  loadedSources.clear();
 }

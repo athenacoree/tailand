@@ -116,11 +116,15 @@ export interface CharacterAppearance {
   outfitId: string;
   accessoryId: string;
 
-  // Body proportions
+  // Body proportions (applied to both real humanoid GLB bones and procedural character)
   heightScale?: number; // 0.85 - 1.18
   bodyWidth?: number; // 0.80 - 1.28 (grosor torso)
+  abdomenScale?: number; // 0.72 - 1.40 (cintura/abdomen)
+  bustScale?: number; // 0.75 - 1.45 (pecho/busto)
   shoulderWidth?: number; // 0.85 - 1.25
-  hipScale?: number; // 0.85 - 1.30
+  hipScale?: number; // 0.85 - 1.38
+  gluteScale?: number; // 0.78 - 1.48 (glúteos)
+  thighScale?: number; // 0.78 - 1.38 (muslos)
   headScale?: number; // 0.86 - 1.18
   legLength?: number; // 0.88 - 1.16
   armThickness?: number; // 0.82 - 1.28
@@ -141,6 +145,8 @@ export interface CharacterAppearance {
   eyeTilt?: number; // -0.30 to +0.30
   pupilSize?: number; // 0.65 - 1.35
   lashStyle?: LashStyleId;
+  eyeshadowColor?: string;
+  eyelinerIntensity?: number; // 0 - 1
 
   // Brows
   browStyle?: BrowStyleId;
@@ -168,9 +174,14 @@ export interface CharacterAppearance {
   tattooColor?: string;
   tattooOpacity?: number; // 0.25 - 1.0
 
-  // User-painted 32x32 face texture cells, serialized locally for offline saves
+  // High-res user-painted face & body pixel canvases (up to 64x64 sparse JSON)
   facePixelPaint?: string;
   facePixelDepth?: number; // 0 = flat paint, up to 0.025 world units of raised pixel relief
+  bodyPixelPaint?: string;
+  bodyPixelBackPaint?: string;
+
+  // Companion pet equipped in city/home
+  petId?: string;
 
   // Live expression & kawaii hand pose
   expression?: AvatarExpressionId;

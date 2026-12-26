@@ -140,6 +140,7 @@ export interface HomeInteriorHandles {
   resetFurniture: (id?: string) => void;
   selectFurnitureRing: (id: string | null) => void;
   setLightsOn: (on: boolean) => void;
+  setTvPowered: (on: boolean) => void;
   setFloorStyle: (style: HomeFloorStyleId) => void;
   updatePlayerAppearance: (appearance: CharacterAppearance) => void;
   dispose: () => void;
@@ -378,6 +379,34 @@ function createTvPreviewTexture(): THREE.CanvasTexture {
   return t;
 }
 
+function createTvOffTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 288;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 512, 288);
+  grad.addColorStop(0, '#0C1118');
+  grad.addColorStop(0.45, '#05070B');
+  grad.addColorStop(1, '#090D13');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 288);
+  // Subtle diagonal glass sheen
+  const sheen = ctx.createLinearGradient(60, 0, 320, 288);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.045)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, 512, 288);
+  // Faint standby LED dot in lower right corner
+  ctx.fillStyle = '#DC2626';
+  ctx.beginPath();
+  ctx.arc(482, 272, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function createDoorSignTexture(label: string, accent = '#0B6E69'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -469,6 +498,8 @@ export function buildHomeInterior(
   const textures: THREE.Texture[] = [];
   const colliders: BoxCollider[] = [];
   let tvHitMesh: THREE.Mesh | null = null;
+  let tvOnTex: THREE.CanvasTexture | null = null;
+  let tvOffTex: THREE.CanvasTexture | null = null;
   let showerDroplets: THREE.Points | null = null;
   let bathTowelWrap: THREE.Group | null = null;
   let foldedClothesProp: THREE.Group | null = null;
@@ -933,11 +964,12 @@ export function buildHomeInterior(
       makeMat('#0B0F17', 0.26, 0.65)
     );
     tvFrame.position.set(0, 1.92, -roomD / 2 + 0.14);
-    const tvTex = createTvPreviewTexture();
-    textures.push(tvTex);
+    tvOnTex = createTvPreviewTexture();
+    tvOffTex = createTvOffTexture();
+    textures.push(tvOnTex, tvOffTex);
     tvHitMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(isCondo ? 3.12 : 2.74, isCondo ? 1.72 : 1.52),
-      new THREE.MeshBasicMaterial({ map: tvTex, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: tvOffTex, side: THREE.DoubleSide })
     );
     tvHitMesh.position.set(0, 1.92, -roomD / 2 + 0.21);
     tvHitMesh.userData.interact = 'tv';
@@ -1805,9 +1837,11 @@ export function buildHomeInterior(
     textures.forEach((t) => t.dispose());
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (!obj.userData.sharedGeometry) obj.geometry.dispose();
+        if (!obj.userData.sharedMaterial) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
       }
     });
   };
@@ -1842,6 +1876,15 @@ export function buildHomeInterior(
     resetFurniture,
     selectFurnitureRing,
     setLightsOn,
+    setTvPowered: (on: boolean) => {
+      if (!tvHitMesh) return;
+      const mat = tvHitMesh.material as THREE.MeshBasicMaterial;
+      const nextMap = on ? tvOnTex : tvOffTex;
+      if (nextMap && mat.map !== nextMap) {
+        mat.map = nextMap;
+        mat.needsUpdate = true;
+      }
+    },
     setFloorStyle,
     updatePlayerAppearance,
     dispose,

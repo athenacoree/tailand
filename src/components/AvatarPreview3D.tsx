@@ -6,13 +6,15 @@ import {
   animateCharacterIdle,
   ArticulatedCharacter,
   buildCompositeCharacter,
+  disposeCharacter,
+  replaceCharacterAvatarModel,
   setCharacterNameLabel,
   syncCharacterAppearance,
 } from '../three/characterBuilder';
 import avatarStudioBg from '../assets/images/avatar_studio_bg_1798172556824.jpg';
 import { CharacterAppearance } from '../types/game';
 import { GameLanguage, translate } from '../i18n';
-import { LoadedRealisticAvatar, loadRealisticAvatar } from '../three/realisticAvatarLoader';
+import { AVATAR_READY_EVENT, prepareGameAvatars } from '../three/realisticAvatarLoader';
 
 interface AvatarPreview3DProps {
   appearance: CharacterAppearance;
@@ -22,7 +24,7 @@ interface AvatarPreview3DProps {
   language?: GameLanguage;
 }
 
-/** Studio 3D avatar preview turntable supporting full-body & close-up face zoom plus live kawaii poses */
+/** Studio 3D avatar preview turntable supporting unified GLB rig normalization & shared buffers */
 export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   appearance,
   focusMode = 'full',
@@ -38,12 +40,17 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   const lastGenderRef = useRef(appearance.gender);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const [failed, setFailed] = useState(false);
-  const realisticRef = useRef<LoadedRealisticAvatar | null>(null);
-  const realisticLoadToken = useRef(0);
 
   appRef.current = appearance;
   focusRef.current = focusMode;
   nameRef.current = displayName;
+
+  useEffect(() => {
+    const gender = appearance.gender === 'female' ? 'female' : 'male';
+    void prepareGameAvatars(gender).catch(() => {
+      /* lightweight avatar stays visible */
+    });
+  }, [appearance.gender]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -51,52 +58,30 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
 
     if (lastGenderRef.current !== appearance.gender) {
       lastGenderRef.current = appearance.gender;
-      const token = ++realisticLoadToken.current;
-      if (realisticRef.current) {
-        scene.remove(realisticRef.current.root);
-        realisticRef.current.stop();
-        realisticRef.current = null;
-      }
       if (charRef.current) {
         scene.remove(charRef.current.group);
-        charRef.current.group.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose();
-            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-            else obj.material.dispose();
-          }
-        });
+        disposeCharacter(charRef.current);
       }
       const next = buildCompositeCharacter(appearance, 1.05);
       if (displayName) setCharacterNameLabel(next, displayName);
       scene.add(next.group);
       charRef.current = next;
-
-      loadRealisticAvatar(appearance.gender === 'female' ? 'female' : 'male')
-        .then((loaded) => {
-          if (token !== realisticLoadToken.current || sceneRef.current !== scene) {
-            loaded.stop();
-            return;
-          }
-          const bounds = new THREE.Box3().setFromObject(loaded.root);
-          const size = bounds.getSize(new THREE.Vector3());
-          const center = bounds.getCenter(new THREE.Vector3());
-          const scale = size.y > 0 ? 1.9 / size.y : 1;
-          loaded.root.scale.setScalar(scale);
-          loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-          next.group.visible = false;
-          scene.add(loaded.root);
-          loaded.play('walk');
-          realisticRef.current = loaded;
-        })
-        .catch(() => {
-          // Keep the procedural avatar visible if the external model cannot load.
-        });
     } else if (charRef.current) {
       syncCharacterAppearance(charRef.current, appearance);
       if (displayName !== undefined) setCharacterNameLabel(charRef.current, displayName);
     }
   }, [appearance, displayName]);
+
+  useEffect(() => {
+    const onAvatarReady = () => {
+      const char = charRef.current;
+      if (!char) return;
+      replaceCharacterAvatarModel(char, appRef.current.gender);
+      syncCharacterAppearance(char, appRef.current);
+    };
+    window.addEventListener(AVATAR_READY_EVENT, onAvatarReady);
+    return () => window.removeEventListener(AVATAR_READY_EVENT, onAvatarReady);
+  }, []);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -131,7 +116,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.75));
     renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(renderer.domElement);
 
@@ -167,15 +152,13 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     rim.position.set(-2.5, 2.2, -2.5);
     scene.add(hemi, key, rim);
 
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.78, 0.08, 32),
-      new THREE.MeshStandardMaterial({ color: '#E2ECEB', roughness: 0.55, metalness: 0.08 })
-    );
+    const pedestalGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.08, 32);
+    const pedestalMat = new THREE.MeshStandardMaterial({ color: '#E2ECEB', roughness: 0.55, metalness: 0.08 });
+    const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.position.y = -0.04;
-    const pedRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.69, 0.014, 8, 36),
-      new THREE.MeshStandardMaterial({ color: '#0B6E69', roughness: 0.35, metalness: 0.45 })
-    );
+    const pedRingGeo = new THREE.TorusGeometry(0.69, 0.014, 8, 36);
+    const pedRingMat = new THREE.MeshStandardMaterial({ color: '#0B6E69', roughness: 0.35, metalness: 0.45 });
+    const pedRing = new THREE.Mesh(pedRingGeo, pedRingMat);
     pedRing.rotation.x = Math.PI / 2;
     pedRing.position.y = 0.002;
     scene.add(pedestal, pedRing);
@@ -184,27 +167,6 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     if (nameRef.current) setCharacterNameLabel(avatar, nameRef.current);
     charRef.current = avatar;
     scene.add(avatar.group);
-    const initialLoadToken = ++realisticLoadToken.current;
-    loadRealisticAvatar(appRef.current.gender === 'female' ? 'female' : 'male')
-      .then((loaded) => {
-        if (initialLoadToken !== realisticLoadToken.current || !alive) {
-          loaded.stop();
-          return;
-        }
-        const bounds = new THREE.Box3().setFromObject(loaded.root);
-        const size = bounds.getSize(new THREE.Vector3());
-        const center = bounds.getCenter(new THREE.Vector3());
-        const scale = size.y > 0 ? 1.9 / size.y : 1;
-        loaded.root.scale.setScalar(scale);
-        loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-        avatar.group.visible = false;
-        scene.add(loaded.root);
-        loaded.play('walk');
-        realisticRef.current = loaded;
-      })
-      .catch(() => {
-        // Procedural avatar remains available if remote loading is blocked.
-      });
 
     let lastFocus = focusRef.current;
     let userDragging = false;
@@ -277,7 +239,6 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
         camera.position.lerp(targetPos, Math.min(1, delta * 8));
       }
 
-      if (realisticRef.current) realisticRef.current.update(delta);
       if (charRef.current) {
         animateCharacterIdle(charRef.current, elapsed, delta, appRef.current.handPose ?? 'none');
         if (focusRef.current === 'face') {
@@ -310,20 +271,18 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
       controls.removeEventListener('end', onEnd);
       controls.dispose();
       renderer.dispose();
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material.dispose();
-        }
-      });
+      if (charRef.current) {
+        scene.remove(charRef.current.group);
+        disposeCharacter(charRef.current);
+      }
+      pedestalGeo.dispose();
+      pedestalMat.dispose();
+      pedRingGeo.dispose();
+      pedRingMat.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
       charRef.current = null;
-      realisticLoadToken.current += 1;
-      realisticRef.current?.stop();
-      realisticRef.current = null;
       sceneRef.current = null;
     };
   }, []);

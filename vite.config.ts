@@ -23,17 +23,17 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: './',
-          name: 'Sawasdee Life',
+          name: 'Sawasdee Life 3D',
           short_name: 'Sawasdee',
           description:
-            'Simulador de vida diaria, cultura, mercados y parques 3D con soporte offline completo.',
+            'Simulador de vida diaria, cultura, mercados y parques 3D de Tailandia con carga bajo demanda por ciudad y soporte offline.',
           theme_color: '#0B6E69',
           background_color: '#EAF3F4',
           display: 'standalone',
           orientation: 'any',
           start_url: './',
           scope: './',
-          lang: 'th',
+          lang: 'es',
           icons: [
             {
               src: 'pwa-192x192.png',
@@ -56,17 +56,70 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          // Keep core precache fast and lightweight; GLB models stream on demand.
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,webmanifest}'],
-          maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
+          globIgnores: ['**/*.map', '**/assets/avatars/*.glb', '**/assets/landmarks/*.glb', '**/assets/bangkok/*.glb', '**/assets/pets/*.glb', '**/assets/furniture/*.glb'],
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           navigateFallback: null,
           runtimeCaching: [
             {
-              // Download and cache only the selected avatar, not both models at install.
-              urlPattern: /avatars.*glb/i,
+              // Optimized rigged avatars (~1.4 MB combined), cached independently of app updates.
+              urlPattern: /assets\/avatars\/.*\.glb/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'sawasdee-avatar-models-v1',
-                expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheName: 'sawasdee-avatar-models-v2',
+                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // Modular PBR & extracted Bangkok assets — downloaded ONLY when entering Bangkok.
+              urlPattern: /assets\/bangkok\/.*\.glb/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sawasdee-bangkok-models-v1',
+                expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // High-detail CC0 companion pets — streamed on demand.
+              urlPattern: /assets\/pets\/.*\.glb/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sawasdee-pets-models-v1',
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // High-detail CC0 modern furniture & builder assets — streamed on demand.
+              urlPattern: /assets\/furniture\/.*\.glb/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sawasdee-furniture-models-v1',
+                expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // City-specific real Thailand landmarks — downloaded ONLY when visiting that city.
+              urlPattern: /assets\/landmarks\/.*\.glb/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sawasdee-city-landmarks-v1',
+                expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // Keep last live Thailand weather available offline.
+              urlPattern: /^https:\/\/api\.open-meteo\.com\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'sawasdee-weather-api-v1',
+                expiration: { maxEntries: 16, maxAgeSeconds: 60 * 15 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },

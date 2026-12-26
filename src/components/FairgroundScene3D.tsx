@@ -13,6 +13,7 @@ import {
   attachPlayerMarker,
   setCharacterSeated,
 } from '../three/characterBuilder';
+import { useAvatarReadyUpgrade } from '../hooks/useAvatarReadyUpgrade';
 import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildFairgroundScene, FairgroundHandles } from '../three/fairgroundBuilder';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
@@ -125,6 +126,7 @@ export const FairgroundScene3D: React.FC<FairgroundScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+  useAvatarReadyUpgrade(() => handlesRef.current?.player, appearance);
 
   useEffect(() => {
     if (!policeDispatchId || !handlesRef.current) return;

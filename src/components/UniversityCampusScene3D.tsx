@@ -13,6 +13,7 @@ import {
   setCharacterExpressionOverride,
   setCharacterNameLabel,
 } from '../three/characterBuilder';
+import { useAvatarReadyUpgrade } from '../hooks/useAvatarReadyUpgrade';
 import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildUniversityRoom, UniversityHandles } from '../three/universityBuilder';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
@@ -103,6 +104,7 @@ export const UniversityCampusScene3D: React.FC<UniversityCampusScene3DProps> = (
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+  useAvatarReadyUpgrade(() => handlesRef.current?.player, appearance);
 
   useEffect(() => {
     if (handlesRef.current && playerName !== undefined) {

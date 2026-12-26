@@ -47,6 +47,7 @@ export function updateSmartHeadTurn(
     // Look sweetly toward the selfie lens with a gentle flattering tilt!
     player.headGroup.rotation.y = THREE.MathUtils.damp(player.headGroup.rotation.y, 0.04, 10, delta);
     player.headGroup.rotation.x = THREE.MathUtils.damp(player.headGroup.rotation.x, -0.05, 10, delta);
+    player.realisticRig?.setLookAngles(0.04, -0.05);
     return;
   }
 
@@ -82,6 +83,7 @@ export function updateSmartHeadTurn(
 
   player.headGroup.rotation.y = THREE.MathUtils.damp(player.headGroup.rotation.y, desiredHeadYaw, 7, delta);
   player.headGroup.rotation.x = THREE.MathUtils.damp(player.headGroup.rotation.x, 0, 7, delta);
+  player.realisticRig?.setLookAngles(desiredHeadYaw, 0);
 }
 
 /**

@@ -536,7 +536,8 @@ export function buildUniversityRoom(
     studentDefs.forEach((d) => {
       const char = buildCompositeCharacter(
         { gender: d.gender, skinColor: d.skin, hairColor: '#1B1E28', hairStyle: d.hair, outfitId: 'out_student', accessoryId: 'acc_bag' },
-        0.96
+        0.96,
+        { useRealisticModel: false }
       );
       char.group.position.copy(d.path[0]);
       root.add(char.group);
@@ -633,7 +634,8 @@ export function buildUniversityRoom(
     // Professor NPC near front podium
     const prof = buildCompositeCharacter(
       { gender: 'male', skinColor: '#DFAC82', hairColor: '#2B2B2E', hairStyle: 'fade_part', outfitId: 'out_business', accessoryId: 'acc_glasses' },
-      1.0
+      1.0,
+      { useRealisticModel: false }
     );
     prof.group.position.set(-1.35, 0.18, -3.45);
     prof.group.rotation.y = 0.28;
@@ -689,7 +691,8 @@ export function buildUniversityRoom(
     ].forEach((st) => {
       const stu = buildCompositeCharacter(
         { gender: st.gender, skinColor: '#F2C9A8', hairColor: '#1B1E28', hairStyle: st.hair, outfitId: 'out_student', accessoryId: 'acc_none' },
-        0.92
+        0.92,
+        { useRealisticModel: false }
       );
       stu.group.position.set(st.x, st.y, st.z);
       stu.group.rotation.y = Math.PI;
@@ -826,7 +829,8 @@ export function buildUniversityRoom(
     // Seated librarian behind circulation desk + student reading
     const librarian = buildCompositeCharacter(
       { gender: 'female', skinColor: '#F2C9A8', hairColor: '#1B1E28', hairStyle: 'bun', outfitId: 'out_business', accessoryId: 'acc_glasses' },
-      0.95
+      0.95,
+      { useRealisticModel: false }
     );
     librarian.group.position.set(0, 0, -3.25);
     root.add(librarian.group);
@@ -930,9 +934,11 @@ export function buildUniversityRoom(
     textures.forEach((t) => t.dispose());
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (!obj.userData.sharedGeometry) obj.geometry.dispose();
+        if (!obj.userData.sharedMaterial) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
       }
     });
   };

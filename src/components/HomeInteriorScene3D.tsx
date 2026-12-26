@@ -15,6 +15,7 @@ import {
   setCharacterSeated,
   syncCharacterAppearance,
 } from '../three/characterBuilder';
+import { useAvatarReadyUpgrade } from '../hooks/useAvatarReadyUpgrade';
 import { resolveCollisions } from '../three/collision';
 import {
   buildHomeInterior,
@@ -66,17 +67,17 @@ const _mouse = new THREE.Vector2();
 type HomeDevicePreferences = { tvPowered: boolean; lightsOn: boolean; floorStyle: HomeFloorStyleId };
 function readHomeDevicePreferences(): HomeDevicePreferences {
   try {
-    const raw = localStorage.getItem('sawasdee.home.devices.v1');
+    const raw = localStorage.getItem('sawasdee.home.devices.v2');
     if (raw) {
       const saved = JSON.parse(raw) as Partial<HomeDevicePreferences>;
       return {
-        tvPowered: typeof saved.tvPowered === 'boolean' ? saved.tvPowered : true,
+        tvPowered: typeof saved.tvPowered === 'boolean' ? saved.tvPowered : false,
         lightsOn: typeof saved.lightsOn === 'boolean' ? saved.lightsOn : true,
         floorStyle: saved.floorStyle ?? 'marble_white',
       };
     }
   } catch { /* Use first-entry defaults when storage is unavailable. */ }
-  return { tvPowered: true, lightsOn: true, floorStyle: 'marble_white' };
+  return { tvPowered: false, lightsOn: true, floorStyle: 'marble_white' };
 }
 
 // Maps the TV's local 16:9 rectangle to its four camera-projected corners.
@@ -204,13 +205,15 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+  useAvatarReadyUpgrade(() => handlesRef.current?.player, appearance);
 
   // Remember the actual device & floor tile state between exits and future home visits.
   useEffect(() => {
     try {
-      localStorage.setItem('sawasdee.home.devices.v1', JSON.stringify({ tvPowered, lightsOn, floorStyle }));
+      localStorage.setItem('sawasdee.home.devices.v2', JSON.stringify({ tvPowered, lightsOn, floorStyle }));
     } catch { /* The controls remain usable if storage is disabled. */ }
     handlesRef.current?.setFloorStyle(floorStyle);
+    handlesRef.current?.setTvPowered(tvPowered);
   }, [tvPowered, lightsOn, floorStyle]);
 
   // Tasteful ~3-second shower / bath animation sequence (PG-13 towel wrap + folded clothes + water droplets)

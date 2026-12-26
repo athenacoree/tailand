@@ -14,8 +14,11 @@ import {
   animateCharacterWalk,
   animatePlayerMarker,
   animateSelfiePose,
+  disposeCharacter,
+  replaceCharacterAvatarModel,
   setCharacterExpressionOverride,
   setCharacterNameLabel,
+  syncCharacterAppearance,
 } from '../three/characterBuilder';
 import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { findPathAvoidingColliders, Point2D } from '../three/pathfinding';
@@ -28,6 +31,8 @@ import {
 import { buildRegionalCity, RegionalCityHandles } from '../three/regionalCityBuilder';
 import { buildRainRig } from '../three/weatherRig';
 import { buildHorizonRing, buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
+import { mountCityLandmarks } from '../three/cityLandmarkLoader';
+import { AVATAR_READY_EVENT } from '../three/realisticAvatarLoader';
 import type { LiveCityWeather, ThailandClockInfo } from '../services/thaiWeather';
 import { CharacterAppearance } from '../types/game';
 import { buildCompositeCharacter, type ArticulatedCharacter } from '../three/characterBuilder';
@@ -132,6 +137,7 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
     for (const [userId, character] of remoteCharactersRef.current) {
       if (incoming.has(userId)) continue;
       city.root.remove(character.group);
+      disposeCharacter(character);
       remoteCharactersRef.current.delete(userId);
       remoteTargetsRef.current.delete(userId);
     }
@@ -152,6 +158,23 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
       setCharacterNameLabel(handlesRef.current.player, playerName);
     }
   }, [playerName]);
+
+  useEffect(() => {
+    const onAvatarReady = () => {
+      const city = handlesRef.current;
+      if (!city) return;
+      replaceCharacterAvatarModel(city.player, appearanceRef.current.gender);
+      syncCharacterAppearance(city.player, appearanceRef.current);
+      for (const [userId, character] of remoteCharactersRef.current) {
+        const target = remoteTargetsRef.current.get(userId);
+        if (!target) continue;
+        replaceCharacterAvatarModel(character, target.appearance.gender);
+        syncCharacterAppearance(character, target.appearance);
+      }
+    };
+    window.addEventListener(AVATAR_READY_EVENT, onAvatarReady);
+    return () => window.removeEventListener(AVATAR_READY_EVENT, onAvatarReady);
+  }, []);
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -251,6 +274,9 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
     if (playerNameRef.current) setCharacterNameLabel(city.player, playerNameRef.current);
     handlesRef.current = city;
     scene.add(city.root);
+    const landmarkSignal = { cancelled: false };
+    // Mounts ONLY the landmarks mapped to this cityId (e.g. STeP Building only in Chiang Mai).
+    const cityLandmarks = mountCityLandmarks(cityId, scene, undefined, landmarkSignal);
     for (const player of remotePlayersRef.current) {
       const character = buildCompositeCharacter(player.appearance, 1.02);
       setCharacterNameLabel(character, player.name);
@@ -594,6 +620,8 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
+      landmarkSignal.cancelled = true;
+      cityLandmarks.dispose();
       skyRig.dispose();
       horizonRing.dispose();
       rainRig.dispose();

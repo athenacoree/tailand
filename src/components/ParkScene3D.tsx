@@ -13,6 +13,7 @@ import {
   animatePlayerMarker,
   attachPlayerMarker,
 } from '../three/characterBuilder';
+import { useAvatarReadyUpgrade } from '../hooks/useAvatarReadyUpgrade';
 import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
 import { CharacterAppearance, ParkSpotId, ParkSpotMeta } from '../types/game';
@@ -93,6 +94,7 @@ export const ParkScene3D: React.FC<ParkScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+  useAvatarReadyUpgrade(() => handlesRef.current?.player, appearance);
 
   useEffect(() => {
     if (!policeDispatchId || !handlesRef.current) return;

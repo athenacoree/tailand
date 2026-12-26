@@ -133,7 +133,7 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       { ...appearance, gender: 'male', outfitId: OUTFITS.find(o => o.id === 'out_student')?.id ?? appearance.outfitId, hairStyle: 'short_crop', accessoryId: 'acc_none' },
     ];
     const customers = customerLooks.map((look, index) => {
-      const customer = buildCompositeCharacter(look, 0.94);
+      const customer = buildCompositeCharacter(look, 0.94, { useRealisticModel: false });
       customer.group.position.set(index === 0 ? 0.7 : 2.3, 0, index === 0 ? 0.18 : -0.02);
       customer.group.rotation.y = index === 0 ? Math.PI * 0.88 : Math.PI * 0.92;
       setCharacterSeated(customer, true);

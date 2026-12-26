@@ -751,7 +751,8 @@ export function buildParkScene(initialAppearance: CharacterAppearance): ParkHand
           outfitId: 'out_island',
           accessoryId: 'acc_none',
         },
-        0.95
+        0.95,
+        { useRealisticModel: false }
       ),
       path: [
         new THREE.Vector3(-6.0, 0, 0),
@@ -771,7 +772,8 @@ export function buildParkScene(initialAppearance: CharacterAppearance): ParkHand
           outfitId: 'out_casual',
           accessoryId: 'acc_glasses',
         },
-        0.95
+        0.95,
+        { useRealisticModel: false }
       ),
       path: [new THREE.Vector3(-8.4, 0, 2.2), new THREE.Vector3(8.4, 0, 2.2)],
       speed: 1.15,
@@ -786,7 +788,8 @@ export function buildParkScene(initialAppearance: CharacterAppearance): ParkHand
           outfitId: 'out_student',
           accessoryId: 'acc_bag',
         },
-        0.94
+        0.94,
+        { useRealisticModel: false }
       ),
       path: [
         new THREE.Vector3(11.4, 0, 5.2),
@@ -835,9 +838,11 @@ export function buildParkScene(initialAppearance: CharacterAppearance): ParkHand
     refs.waterTextures.forEach((t) => t.dispose());
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (!obj.userData.sharedGeometry) obj.geometry.dispose();
+        if (!obj.userData.sharedMaterial) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
       }
     });
   };

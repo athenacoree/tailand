@@ -37,6 +37,12 @@ const StoreScene3D = lazy(() => import('./components/StoreScene3D'));
 const RestaurantScene3D = lazy(() => import('./components/RestaurantScene3D'));
 const UniversityCampusScene3D = lazy(() => import('./components/UniversityCampusScene3D'));
 const RegionalCityScene3D = lazy(() => import('./components/RegionalCityScene3D'));
+const BuildStudio3D = lazy(() =>
+  import('./components/BuildStudio3D').then((m) => ({ default: m.BuildStudio3D }))
+);
+const AvatarBubbleEditor = lazy(() =>
+  import('./components/AvatarBubbleEditor').then((m) => ({ default: m.AvatarBubbleEditor }))
+);
 
 // Lazy-loaded UI views, modals & phone so only what you open downloads
 const OverviewView = lazy(() =>
@@ -93,8 +99,7 @@ type ActiveSheet =
   | LocalSheetKind;
 
 export default function App() {
-  // Render immediately with the lightweight avatar; load the selected GLB in the background.
-  const [avatarRevision, setAvatarRevision] = useState(0);
+  // Render immediately with the lightweight avatar; GLB models upgrade in place once ready.
   const {
     state,
     notice,
@@ -133,18 +138,36 @@ export default function App() {
     updateDockPrefs,
   } = useGameStore();
 
-  // Only fetch the active gender. A failed GLB never blocks the world.
+  // Preload optimized rigged avatars in the background without blocking or remounting scenes.
   useEffect(() => {
-    let alive = true;
     const gender = state.appearance.gender === 'female' ? 'female' : 'male';
-    void prepareGameAvatars(gender)
-      .then(() => { if (alive) setAvatarRevision((revision) => revision + 1); })
-      .catch((error: unknown) => console.warn('[Sawasdee] Avatar 3D opcional no disponible; se mantiene el modelo ligero.', error));
-    return () => { alive = false; };
+    void prepareGameAvatars(gender).catch((error: unknown) =>
+      console.warn('[Sawasdee] Avatar 3D opcional no disponible; se mantiene el modelo ligero.', error)
+    );
   }, [state.appearance.gender]);
 
-  // Always spawn inside the user's home on initial world load!
-  const [activeScene, setActiveScene] = useState<'city' | 'regional' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant' | 'university'>('home');
+  // Spawn directly in Bangkok city map so the avatar, streets, and landmarks are visible right away.
+  const [activeScene, setActiveScene] = useState<'city' | 'regional' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant' | 'university' | 'builder'>('city');
+  const [avatarBubbleOpen, setAvatarBubbleOpen] = useState(false);
+  const [activeLotId, setActiveLotId] = useState('lot_villa_moderna');
+  const [ownedLotIds, setOwnedLotIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sawasdee.ownedLots.v1');
+      return raw ? JSON.parse(raw) : ['lot_villa_moderna'];
+    } catch {
+      return ['lot_villa_moderna'];
+    }
+  });
+  const handleBuyLot = (lotId: string, price: number): boolean => {
+    if (ownedLotIds.includes(lotId)) return true;
+    if (state.baht < price) return false;
+    const next = [...ownedLotIds, lotId];
+    setOwnedLotIds(next);
+    try {
+      localStorage.setItem('sawasdee.ownedLots.v1', JSON.stringify(next));
+    } catch {}
+    return true;
+  };
   const [activeCityId, setActiveCityId] = useState<ThailandCityId>('bangkok');
   const [homeState, setHomeState] = useState<{ kind: 'house' | 'condo'; title: string }>({
     kind: 'house',
@@ -461,7 +484,7 @@ export default function App() {
             }
           >
             <CityScene3D
-              key={`city-room-${avatarRevision}`}
+              key="city-room"
               appearance={state.appearance}
               playerName={state.profile.name}
               lightingMood={lightingMood}
@@ -475,6 +498,8 @@ export default function App() {
               policeDispatchId={policeDispatchId}
               policeDismissId={policeDismissId}
               onOpenMiniMap={openMiniMap}
+              onTapPlayer={() => setAvatarBubbleOpen((v) => !v)}
+              onOpenBuilder={() => setActiveScene('builder')}
               remotePlayers={visibleCityPlayers}
               onPlayerPosition={multiplayer.publishPosition}
             />
@@ -488,7 +513,7 @@ export default function App() {
             }
           >
             <RegionalCityScene3D
-              key={`regional-${activeCityId}-${avatarRevision}`}
+              key={`regional-${activeCityId}`}
               cityId={activeCityId as RegionalCityId}
               appearance={state.appearance}
               playerName={state.profile.name}
@@ -513,7 +538,7 @@ export default function App() {
             }
           >
             <ParkScene3D
-              key={`park-room-${avatarRevision}`}
+              key="park-room"
               appearance={state.appearance}
               lightingMood={lightingMood}
               speedMode={speedMode}
@@ -535,7 +560,7 @@ export default function App() {
             }
           >
             <FairgroundScene3D
-              key={`fairground-room-${avatarRevision}`}
+              key="fairground-room"
               appearance={state.appearance}
               lightingMood={lightingMood}
               speedMode={speedMode}
@@ -551,7 +576,7 @@ export default function App() {
         ) : activeScene === 'restaurant' ? (
           <Suspense fallback={<div className="flex h-full w-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
             <RestaurantScene3D
-              key={`restaurant-room-${avatarRevision}`}
+              key="restaurant-room"
               currentJobId={state.currentJobId}
               appearance={state.appearance}
               onCompleteWork={workShift}
@@ -567,7 +592,7 @@ export default function App() {
             }
           >
             <StoreScene3D
-              key={`store-room-${avatarRevision}`}
+              key="store-room"
               appearance={state.appearance}
               baht={state.baht}
               currentJobId={state.currentJobId}
@@ -589,7 +614,7 @@ export default function App() {
             }
           >
             <UniversityCampusScene3D
-              key={`university-room-${avatarRevision}`}
+              key="university-room"
               appearance={state.appearance}
               playerName={state.profile.name}
               lightingMood={lightingMood}
@@ -603,6 +628,23 @@ export default function App() {
               onExitToCity={exitParkRoom}
             />
           </Suspense>
+        ) : activeScene === 'builder' ? (
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#DCEEF2] text-sm font-semibold text-[#0B6E69]">
+                Abriendo Estudio de Construcción 3D…
+              </div>
+            }
+          >
+            <BuildStudio3D
+              lotId={activeLotId}
+              baht={state.baht}
+              ownedLotIds={ownedLotIds}
+              onBuyLot={handleBuyLot}
+              onSelectLot={setActiveLotId}
+              onExit={() => setActiveScene('city')}
+            />
+          </Suspense>
         ) : (
           <Suspense
             fallback={
@@ -612,7 +654,7 @@ export default function App() {
             }
           >
             <HomeInteriorScene3D
-              key={`home-room-${homeState.kind}-${avatarRevision}`}
+              key={`home-room-${homeState.kind}`}
               kind={homeState.kind}
               title={homeState.title}
               appearance={state.appearance}
@@ -628,6 +670,22 @@ export default function App() {
           </Suspense>
         )}
       </div>
+
+      {/* Tap-on-avatar compact floating bubble customizer (keeps 3D avatar centered & visible) */}
+      {avatarBubbleOpen && activeScene !== 'builder' && !activeSheet && (
+        <Suspense fallback={null}>
+          <AvatarBubbleEditor
+            appearance={state.appearance}
+            baht={state.baht}
+            ownedOutfitIds={state.ownedOutfitIds}
+            ownedAccessoryIds={state.ownedAccessoryIds}
+            onChange={(patch) => updateAppearance(patch)}
+            onBuyOrEquipOutfit={buyOrEquipOutfit}
+            onBuyOrEquipAccessory={buyOrEquipAccessory}
+            onClose={() => setAvatarBubbleOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Restaurant opens as a compact city-style sheet, keeping the 3D city behind it. */}
       {restaurantOpen && activeScene === 'city' && (
@@ -651,7 +709,7 @@ export default function App() {
             <div className="h-[min(72dvh,720px)] min-h-[420px] w-full">
               <Suspense fallback={<div className="flex h-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
                 <RestaurantScene3D
-                  key={`restaurant-sheet-${avatarRevision}`}
+                  key="restaurant-sheet"
                   currentJobId={state.currentJobId}
                   appearance={state.appearance}
                   onCompleteWork={workShift}
@@ -922,7 +980,7 @@ export default function App() {
             isOpen={phoneOpen}
             onToggleOpen={setPhoneOpen}
             state={state}
-            activeScene={activeScene}
+            activeScene={activeScene === 'builder' ? 'city' : activeScene}
             cityId={activeCityId}
             cityLabel={currentCityMeta.nameEs}
             liveWeather={liveWeather}

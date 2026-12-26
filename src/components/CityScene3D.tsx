@@ -13,8 +13,11 @@ import {
   animatePlayerMarker,
   animateSelfiePose,
   attachPlayerMarker,
+  disposeCharacter,
+  replaceCharacterAvatarModel,
   setCharacterExpressionOverride,
   setCharacterNameLabel,
+  syncCharacterAppearance,
 } from '../three/characterBuilder';
 import { clampCameraOutsideColliders, resolveCollisions } from '../three/collision';
 import { findPathAvoidingColliders, Point2D } from '../three/pathfinding';
@@ -26,6 +29,17 @@ import {
 } from '../three/smartCamera';
 import { buildRainRig } from '../three/weatherRig';
 import { buildHorizonRing, buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
+import {
+  CityLandmarkPlacement,
+  getLandmarksForCity,
+  mountCityLandmarks,
+} from '../three/cityLandmarkLoader';
+import { AVATAR_READY_EVENT } from '../three/realisticAvatarLoader';
+import {
+  CompanionPetInstance,
+  spawnCompanionPet,
+  updateCompanionPet,
+} from '../three/petLoader';
 import type { LiveCityWeather, ThailandClockInfo } from '../services/thaiWeather';
 import { CharacterAppearance, CityBuildingId, CityBuildingMeta } from '../types/game';
 import { buildCompositeCharacter, type ArticulatedCharacter } from '../three/characterBuilder';
@@ -52,6 +66,8 @@ interface CityScene3DProps {
   policeDispatchId?: number;
   policeDismissId?: number;
   onOpenMiniMap?: (tab?: 'thailand' | 'bangkok') => void;
+  onTapPlayer?: () => void;
+  onOpenBuilder?: () => void;
   remotePlayers?: WorldPlayer[];
   onPlayerPosition?: (x: number, z: number, rotation: number) => void;
 }
@@ -77,11 +93,17 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   policeDispatchId = 0,
   policeDismissId = 0,
   onOpenMiniMap,
+  onTapPlayer,
+  onOpenBuilder,
   remotePlayers = [],
   onPlayerPosition,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<CityHandles | null>(null);
+  const petRef = useRef<CompanionPetInstance | null>(null);
+  const petIdLoadedRef = useRef<string | undefined>(undefined);
+  const onTapPlayerRef = useRef(onTapPlayer);
+  onTapPlayerRef.current = onTapPlayer;
   const remotePlayersRef = useRef<WorldPlayer[]>(remotePlayers);
   const remoteCharactersRef = useRef<Map<string, ArticulatedCharacter>>(new Map());
   const remoteTargetsRef = useRef<Map<string, WorldPlayer>>(new Map());
@@ -108,10 +130,15 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   const pendingBuildingRef = useRef<CityBuildingMeta | null>(null);
   const rippleLifeRef = useRef(0);
   const labelElsRef = useRef<Map<CityBuildingId, HTMLButtonElement>>(new Map());
+  const landmarkLabelElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
   const selfieRef = useRef<SelfieEventDetail>({ active: false, mode: 'rear' });
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [landmarkLabel, setLandmarkLabel] = useState<string | null>(null);
+  const [selectedLandmark, setSelectedLandmark] = useState<CityLandmarkPlacement | null>(null);
+  const bangkokLandmarkSpecs = getLandmarksForCity('bangkok');
+  const watArunLabelRef = useRef<HTMLButtonElement | null>(null);
 
   remotePlayersRef.current = remotePlayers;
   onPlayerPositionRef.current = onPlayerPosition;
@@ -131,6 +158,26 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
 
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
+    const city = handlesRef.current;
+    const nextPetId = appearance.petId ?? 'none';
+    if (!city || petIdLoadedRef.current === nextPetId) return;
+    petIdLoadedRef.current = nextPetId;
+    if (petRef.current) {
+      city.root.remove(petRef.current.group);
+      petRef.current.dispose();
+      petRef.current = null;
+    }
+    if (nextPetId !== 'none') {
+      void spawnCompanionPet(nextPetId).then((inst) => {
+        if (!inst || handlesRef.current !== city || petIdLoadedRef.current !== nextPetId) {
+          inst?.dispose();
+          return;
+        }
+        inst.group.position.set(city.player.group.position.x + 1.0, 0, city.player.group.position.z - 0.6);
+        city.root.add(inst.group);
+        petRef.current = inst;
+      });
+    }
   }, [appearance]);
 
   useEffect(() => {
@@ -140,13 +187,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     for (const [userId, character] of remoteCharactersRef.current) {
       if (incoming.has(userId)) continue;
       city.root.remove(character.group);
-      character.group.traverse(obj => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-          materials.forEach(material => material.dispose());
-        }
-      });
+      disposeCharacter(character);
       remoteCharactersRef.current.delete(userId);
       remoteTargetsRef.current.delete(userId);
     }
@@ -167,6 +208,23 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       setCharacterNameLabel(handlesRef.current.player, playerName);
     }
   }, [playerName]);
+
+  useEffect(() => {
+    const onAvatarReady = () => {
+      const city = handlesRef.current;
+      if (!city) return;
+      replaceCharacterAvatarModel(city.player, appearanceRef.current.gender);
+      syncCharacterAppearance(city.player, appearanceRef.current);
+      for (const [userId, character] of remoteCharactersRef.current) {
+        const target = remoteTargetsRef.current.get(userId);
+        if (!target) continue;
+        replaceCharacterAvatarModel(character, target.appearance.gender);
+        syncCharacterAppearance(character, target.appearance);
+      }
+    };
+    window.addEventListener(AVATAR_READY_EVENT, onAvatarReady);
+    return () => window.removeEventListener(AVATAR_READY_EVENT, onAvatarReady);
+  }, []);
 
   useEffect(() => {
     if (!policeDispatchId || !handlesRef.current) return;
@@ -297,9 +355,9 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           ? skyDusk
           : skyDay;
     scene.background = startSky.clone();
-    scene.fog = new THREE.Fog(scene.background.getHex(), 72, 195);
+    scene.fog = new THREE.Fog(scene.background.getHex(), 92, 235);
 
-    const skyRig = buildSkyRig(92);
+    const skyRig = buildSkyRig(110);
     scene.add(skyRig.group);
 
     const horizonRing = buildHorizonRing('bangkok');
@@ -313,21 +371,22 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
-      42,
+      44,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.2,
-      230
+      260
     );
-    camera.position.set(2.5, 30, 44);
+    // Hero establishing view showcasing Chula Univ. 3D, Thai Temple, Ruean Thai, Wat Arun, Wat Borom Niwat, Tuk-Tuk, boats & BTS Skytrain!
+    camera.position.set(-2.5, 19.5, 36.5);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(2.2, 1.0, 1.4);
+    controls.target.set(-7.5, 2.0, -2.2);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 8;
-    controls.maxDistance = 68;
+    controls.minDistance = 6.0;
+    controls.maxDistance = 78;
     controls.minPolarAngle = 0.35;
-    controls.maxPolarAngle = Math.PI / 2.28;
+    controls.maxPolarAngle = Math.PI / 2.22;
     controls.update();
 
     const hemi = new THREE.HemisphereLight('#E6F5FF', '#8FA89B', 1.1);
@@ -356,6 +415,16 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     attachPlayerMarker(city.player);
     handlesRef.current = city;
     scene.add(city.root);
+    const landmarkSignal = { cancelled: false };
+    const bangkokLandmarks = mountCityLandmarks(
+      'bangkok',
+      scene,
+      (status) => {
+        if (landmarkSignal.cancelled) return;
+        setLandmarkLabel(status.loading ? `Cargando ${status.label} (${status.loaded}/${status.total})…` : null);
+      },
+      landmarkSignal
+    );
     for (const player of remotePlayersRef.current) {
       const character = buildCompositeCharacter(player.appearance, 1.02);
       setCharacterNameLabel(character, player.name);
@@ -409,6 +478,15 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       _mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       _mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(_mouse, camera);
+
+      // Tap directly on your own avatar -> open compact floating bubble customizer!
+      if (cameraModeRef.current !== 'first' && onTapPlayerRef.current) {
+        const playerHits = raycaster.intersectObject(city.player.group, true);
+        if (playerHits.length > 0) {
+          onTapPlayerRef.current();
+          return;
+        }
+      }
 
       const buildingHits = raycaster.intersectObjects(clickableBuildings, true);
       if (buildingHits.length > 0) {
@@ -523,6 +601,36 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           el.style.opacity = '1';
         } else {
           el.style.opacity = '0';
+        }
+      }
+      for (const lm of bangkokLandmarkSpecs) {
+        const el = landmarkLabelElsRef.current.get(lm.id);
+        if (!el) continue;
+        _vec3.set(lm.position.x, lm.labelHeight ?? 10, lm.position.z);
+        _vec3.project(camera);
+        const visible =
+          _vec3.z > -1 && _vec3.z < 1 && Math.abs(_vec3.x) < 1.04 && Math.abs(_vec3.y) < 1.04;
+        if (visible) {
+          const sx = (_vec3.x * 0.5 + 0.5) * w;
+          const sy = (-_vec3.y * 0.5 + 0.5) * h;
+          el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+          el.style.opacity = '1';
+        } else {
+          el.style.opacity = '0';
+        }
+      }
+      if (watArunLabelRef.current) {
+        _vec3.set(-31.2, 10.4, 2.2);
+        _vec3.project(camera);
+        const visible =
+          _vec3.z > -1 && _vec3.z < 1 && Math.abs(_vec3.x) < 1.04 && Math.abs(_vec3.y) < 1.04;
+        if (visible) {
+          const sx = (_vec3.x * 0.5 + 0.5) * w;
+          const sy = (-_vec3.y * 0.5 + 0.5) * h;
+          watArunLabelRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+          watArunLabelRef.current.style.opacity = '1';
+        } else {
+          watArunLabelRef.current.style.opacity = '0';
         }
       }
     }
@@ -656,6 +764,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       }
 
       animatePlayerMarker(city.player, elapsed, isFP);
+      updateCompanionPet(petRef.current, pGroup.position, pGroup.rotation.y, elapsed, delta);
 
       if (rippleLifeRef.current > 0) {
         rippleLifeRef.current = Math.max(0, rippleLifeRef.current - delta * 1.6);
@@ -774,7 +883,9 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       city.policeSuv.lightBlueMat.emissiveIntensity = strobeOn ? 2.4 : 0.2;
       city.policeSuv.lightRedMat.emissiveIntensity = strobeOn ? 0.2 : 2.4;
 
-      city.boat.position.z = -16 + ((elapsed * 1.8) % 32);
+      const boatTrip = driveLane(elapsed * 0.55, 5.2, 19.5, 2.2);
+      city.boat.position.z = boatTrip.x;
+      city.boat.rotation.y = boatTrip.dir === 0 ? 0 : Math.PI;
 
       const isSelfie = selfieRef.current.active && selfieRef.current.mode === 'selfie';
       if (isSelfie) {
@@ -867,11 +978,18 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       window.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controls.dispose();
+      landmarkSignal.cancelled = true;
+      bangkokLandmarks.dispose();
       skyRig.dispose();
       horizonRing.dispose();
       rainRig.dispose();
       remoteCharactersRef.current.clear();
       remoteTargetsRef.current.clear();
+      if (petRef.current) {
+        city.root.remove(petRef.current.group);
+        petRef.current.dispose();
+        petRef.current = null;
+      }
       city.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -948,6 +1066,20 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           <GraduationCap className="h-3.5 w-3.5" />
           <span>Chula 3D</span>
         </button>
+        {onOpenBuilder && (
+          <button
+            type="button"
+            onClick={onOpenBuilder}
+            className="tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full bg-[#0B6E69] px-2.5 text-[10px] font-bold text-white shadow hover:bg-[#095955]"
+          >
+            <span>Construir · Lotes</span>
+          </button>
+        )}
+        {landmarkLabel && (
+          <span className="nav-pill-glass inline-flex min-h-[28px] items-center rounded-full px-2.5 text-[10px] font-semibold text-[#0B6E69]">
+            {landmarkLabel}
+          </span>
+        )}
       </div>
 
       {cityPickerOpen && (
@@ -1082,7 +1214,111 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
             {meta.shortLabel}
           </button>
         ))}
+        {bangkokLandmarkSpecs.map((lm) => (
+          <button
+            key={lm.id}
+            ref={(el) => {
+              if (el) landmarkLabelElsRef.current.set(lm.id, el);
+              else landmarkLabelElsRef.current.delete(lm.id);
+            }}
+            type="button"
+            onClick={() => setSelectedLandmark(lm)}
+            style={{ opacity: 0, willChange: 'transform, opacity' }}
+            className="pointer-events-auto absolute top-0 left-0 rounded-full bg-amber-600/95 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-[0_3px_12px_rgba(120,53,15,0.3)] ring-1 ring-amber-100/90 transition-colors hover:bg-amber-700 whitespace-nowrap"
+          >
+            ★ {lm.title}
+          </button>
+        ))}
+        <button
+          ref={watArunLabelRef}
+          type="button"
+          onClick={() =>
+            setSelectedLandmark({
+              id: 'bangkok_wat_arun',
+              cityId: 'bangkok',
+              title: 'Wat Arun',
+              thaiName: 'วัดอรุณราชวราราม',
+              path: 'assets/bangkok/th_wat_arun.glb',
+              sizeBytes: 925_000,
+              position: { x: -31.2, y: 0, z: 2.2 },
+              rotationY: 0,
+              fitSize: 9.8,
+              category: 'temple',
+              description:
+                'Templo del Amanecer a orillas del río Chao Phraya, conectado por el puente peatonal y la avenida ribereña.',
+            })
+          }
+          style={{ opacity: 0, willChange: 'transform, opacity' }}
+          className="pointer-events-auto absolute top-0 left-0 rounded-full bg-amber-600/95 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-[0_3px_12px_rgba(120,53,15,0.3)] ring-1 ring-amber-100/90 transition-colors hover:bg-amber-700 whitespace-nowrap"
+        >
+          ★ Wat Arun
+        </button>
       </div>
+
+      {selectedLandmark && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/35 p-4 pb-24 sm:items-center sm:pb-4"
+          onClick={() => setSelectedLandmark(null)}
+        >
+          <div
+            className="anim-sheet w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold tracking-wide text-amber-700 uppercase">
+                  Modelo 3D real · Bangkok
+                </p>
+                <h3 className="text-base font-bold text-slate-900">{selectedLandmark.title}</h3>
+                <p className="text-[11px] font-medium text-slate-500">{selectedLandmark.thaiName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLandmark(null)}
+                aria-label="Cerrar información"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-600">{selectedLandmark.description}</p>
+            <p className="mt-2 rounded-xl bg-slate-50 p-2.5 text-[10.5px] leading-snug text-slate-600">
+              Nota: El edificio universitario real <strong>CMU STeP</strong> pertenece a la Universidad de Chiang Mai y se muestra automáticamente al viajar a <strong>Chiang Mai</strong> desde el mapa. En Bangkok puedes entrar al campus de <strong>Chulalongkorn 3D</strong> con el botón rosa superior.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedLandmark;
+                  setSelectedLandmark(null);
+                  const chula = CITY_BUILDINGS.find((b) => b.id === 'university');
+                  if (target.id === 'bangkok_wat_borom_niwat') {
+                    moveTargetRef.current = new THREE.Vector3(-15.0, 0, 2.2);
+                    pathQueueRef.current = [];
+                  } else if (chula) {
+                    onSelectBuilding(chula);
+                  }
+                }}
+                className="flex-1 rounded-xl bg-[#0B6E69] py-2 text-[11px] font-bold text-white"
+              >
+                {selectedLandmark.id === 'bangkok_wat_borom_niwat' ? 'Ir al mirador del puente' : 'Ir a Chula 3D'}
+              </button>
+              {onOpenMiniMap && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLandmark(null);
+                    onOpenMiniMap('thailand');
+                  }}
+                  className="rounded-xl bg-slate-100 px-3 py-2 text-[11px] font-bold text-slate-800"
+                >
+                  Mapa
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

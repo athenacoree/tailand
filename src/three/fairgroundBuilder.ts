@@ -183,7 +183,7 @@ function buildFairgroundSpot(
         refs.playerFerrisSeat = seatAnchor;
       } else if (i !== 4) {
         // 6 visible seated NPC passengers occupying gondolas above, below, and opposite!
-        const npcRider = buildCompositeCharacter(NPC_RIDER_PRESETS[i % NPC_RIDER_PRESETS.length], 0.66);
+        const npcRider = buildCompositeCharacter(NPC_RIDER_PRESETS[i % NPC_RIDER_PRESETS.length], 0.66, { useRealisticModel: false });
         setCharacterSeated(npcRider, true);
         seatAnchor.add(npcRider.group);
       }
@@ -234,7 +234,7 @@ function buildFairgroundSpot(
         refs.playerCarouselSeat = seatAnchor;
       } else if (i % 2 === 1) {
         // 3 seated NPC riders alongside you on the carousel
-        const npcRider = buildCompositeCharacter(NPC_RIDER_PRESETS[i % NPC_RIDER_PRESETS.length], 0.68);
+        const npcRider = buildCompositeCharacter(NPC_RIDER_PRESETS[i % NPC_RIDER_PRESETS.length], 0.68, { useRealisticModel: false });
         setCharacterSeated(npcRider, true);
         seatAnchor.add(npcRider.group);
       }
@@ -286,7 +286,7 @@ function buildFairgroundSpot(
       if (isPlayerBoat) {
         refs.playerBoatSeat = seatAnchor;
       } else {
-        const rider = buildCompositeCharacter(NPC_RIDER_PRESETS[npcIdx % NPC_RIDER_PRESETS.length], 0.72);
+        const rider = buildCompositeCharacter(NPC_RIDER_PRESETS[npcIdx % NPC_RIDER_PRESETS.length], 0.72, { useRealisticModel: false });
         setCharacterSeated(rider, true);
         seatAnchor.add(rider.group);
       }
@@ -482,7 +482,7 @@ export function buildFairgroundScene(initialAppearance: CharacterAppearance): Fa
   // Strolling fairground visitors + 1 patrolling Tourist Police officer
   const npcConfigs: { char: ArticulatedCharacter; path: THREE.Vector3[]; speed: number }[] = [
     {
-      char: buildCompositeCharacter({ ...NPC_RIDER_PRESETS[0], hairStyle: 'bob' }, 0.95),
+      char: buildCompositeCharacter({ ...NPC_RIDER_PRESETS[0], hairStyle: 'bob' }, 0.95, { useRealisticModel: false }),
       path: [new THREE.Vector3(-3.8, 0, -2.2), new THREE.Vector3(3.8, 0, -2.2), new THREE.Vector3(0, 0, 3.6)],
       speed: 1.02,
     },
@@ -516,9 +516,11 @@ export function buildFairgroundScene(initialAppearance: CharacterAppearance): Fa
     refs.waterTextures.forEach((t) => t.dispose());
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (!obj.userData.sharedGeometry) obj.geometry.dispose();
+        if (!obj.userData.sharedMaterial) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
       }
     });
   };

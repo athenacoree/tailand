@@ -10,6 +10,7 @@ import {
 } from '../types/game';
 import { buildFaceCanvasTexture, buildFaceTextureKey } from './faceTextureBuilder';
 import { createPreparedAvatar } from './realisticAvatarLoader';
+import { createRealisticRigController, RealisticRigController } from './realisticRigAnimator';
 
 export interface ArticulatedFingers {
   thumb: THREE.Group;
@@ -70,10 +71,14 @@ export interface ArticulatedCharacter {
   gender: GenderOption;
   realisticRoot?: THREE.Group;
   realisticMixer?: THREE.AnimationMixer;
+  realisticRig?: RealisticRigController;
   realisticWalkAction?: THREE.AnimationAction;
   realisticRunAction?: THREE.AnimationAction;
   realisticActiveAction?: THREE.AnimationAction;
   realisticActionMode?: 'idle' | 'walk' | 'run';
+  procLeftLid?: THREE.Mesh;
+  procRightLid?: THREE.Mesh;
+  procBlinkTimer?: number;
 }
 
 const THIGH_LEN = 0.39;
@@ -645,10 +650,16 @@ export function applyAccessoryToCharacter(char: ArticulatedCharacter, accessoryI
   }
 }
 
+export interface BuildCharacterOptions {
+  useRealisticModel?: boolean;
+}
+
 export function buildCompositeCharacter(
   appearance: CharacterAppearance,
-  scale = 1
+  scale = 1,
+  options?: BuildCharacterOptions
 ): ArticulatedCharacter {
+  const useRealisticModel = options?.useRealisticModel !== false;
   const group = new THREE.Group();
   const fabricTex = getFabricTexture();
   const hairTex = getHairStrandTexture();
@@ -842,6 +853,21 @@ export function buildCompositeCharacter(
   const facePixelReliefGroup = new THREE.Group();
   headGroup.add(facePixelReliefGroup);
 
+  // Subtle curved skin-tone eyelids for natural periodic blinking on procedural avatars
+  const lidGeo = new THREE.PlaneGeometry(0.056, 0.036);
+  lidGeo.translate(0, -0.018, 0);
+  const procLeftLid = new THREE.Mesh(lidGeo, skinMat);
+  procLeftLid.position.set(0.055, 0.038, 0.156);
+  procLeftLid.rotation.y = 0.24;
+  procLeftLid.scale.y = 0.01;
+  procLeftLid.renderOrder = 3;
+  const procRightLid = new THREE.Mesh(lidGeo, skinMat);
+  procRightLid.position.set(-0.055, 0.038, 0.156);
+  procRightLid.rotation.y = -0.24;
+  procRightLid.scale.y = 0.01;
+  procRightLid.renderOrder = 3;
+  headGroup.add(procLeftLid, procRightLid);
+
   const lashesGroup = new THREE.Group();
   lashesGroup.visible = appearance.gender === 'female';
   headGroup.add(lashesGroup);
@@ -927,23 +953,34 @@ export function buildCompositeCharacter(
     lastFacePixelKey: '',
     baseScale: scale,
     gender: appearance.gender,
+    procLeftLid,
+    procRightLid,
+    procBlinkTimer: 2.0 + Math.random() * 2.5,
   };
 
-  const realisticRoot = createPreparedAvatar(appearance.gender === 'female' ? 'female' : 'male');
-  if (realisticRoot) {
-    bodyGroup.visible = false;
-    realisticRoot.position.y += 0.045;
-    realisticRoot.userData.idleBaseY = realisticRoot.position.y;
-    group.add(realisticRoot);
-    character.realisticRoot = realisticRoot;
-    const mixer = new THREE.AnimationMixer(realisticRoot);
-    character.realisticMixer = mixer;
-    const clips = realisticRoot.userData.animationClips as THREE.AnimationClip[] | undefined;
-    const walkClip = clips?.find((clip) => /walk/i.test(clip.name));
-    const runClip = clips?.find((clip) => /run/i.test(clip.name));
-    if (walkClip) character.realisticWalkAction = mixer.clipAction(walkClip).setLoop(THREE.LoopRepeat, Infinity);
-    if (runClip) character.realisticRunAction = mixer.clipAction(runClip).setLoop(THREE.LoopRepeat, Infinity);
+  if (useRealisticModel) {
+    const realisticRoot = createPreparedAvatar(appearance.gender === 'female' ? 'female' : 'male');
+    if (realisticRoot) {
+      bodyGroup.visible = false;
+      realisticRoot.position.y += 0.045;
+      realisticRoot.userData.idleBaseY = realisticRoot.position.y;
+      group.add(realisticRoot);
+      character.realisticRoot = realisticRoot;
+      const mixer = new THREE.AnimationMixer(realisticRoot);
+      character.realisticMixer = mixer;
+      const clips = realisticRoot.userData.animationClips as THREE.AnimationClip[] | undefined;
+      const walkClip = clips?.find((clip) => /walk/i.test(clip.name));
+      const runClip = clips?.find((clip) => /run/i.test(clip.name));
+      if (walkClip) character.realisticWalkAction = mixer.clipAction(walkClip).setLoop(THREE.LoopRepeat, Infinity);
+      if (runClip) character.realisticRunAction = mixer.clipAction(runClip).setLoop(THREE.LoopRepeat, Infinity);
+      character.realisticRig = createRealisticRigController(
+        realisticRoot,
+        appearance.gender !== 'female',
+        appearance.skinColor
+      );
+    }
   }
+  group.userData.useRealisticModel = useRealisticModel;
   syncCharacterAppearance(character, appearance);
   return character;
 }
@@ -1012,20 +1049,30 @@ function syncFacePixelRelief(char: ArticulatedCharacter, app: CharacterAppearanc
   }
 }
 
-function replaceCharacterAvatarModel(char: ArticulatedCharacter, gender: GenderOption) {
-  char.realisticMixer?.stopAllAction();
+export function replaceCharacterAvatarModel(char: ArticulatedCharacter, gender: GenderOption) {
+  if (char.group.userData.useRealisticModel === false) {
+    char.gender = gender;
+    return;
+  }
+  if (char.realisticMixer && char.realisticRoot) {
+    char.realisticMixer.stopAllAction();
+    char.realisticMixer.uncacheRoot(char.realisticRoot);
+  }
   if (char.realisticRoot) {
     char.group.remove(char.realisticRoot);
     char.realisticRoot.traverse((object) => {
       if (object instanceof THREE.Mesh) {
-        object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => material.dispose());
+        if (!object.userData.sharedGeometry) object.geometry.dispose();
+        if (!object.userData.sharedMaterial) {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
       }
     });
   }
   char.realisticRoot = undefined;
   char.realisticMixer = undefined;
+  char.realisticRig = undefined;
   char.realisticWalkAction = undefined;
   char.realisticRunAction = undefined;
   char.realisticActiveAction = undefined;
@@ -1044,16 +1091,55 @@ function replaceCharacterAvatarModel(char: ArticulatedCharacter, gender: GenderO
     const runClip = clips?.find((clip) => /run/i.test(clip.name));
     if (walkClip) char.realisticWalkAction = mixer.clipAction(walkClip).setLoop(THREE.LoopRepeat, Infinity);
     if (runClip) char.realisticRunAction = mixer.clipAction(runClip).setLoop(THREE.LoopRepeat, Infinity);
+    const skinColor = (char.skinMeshes[0]?.material as THREE.MeshStandardMaterial | undefined)?.color.getStyle() ?? '#DFAC82';
+    char.realisticRig = createRealisticRigController(root, gender !== 'female', skinColor);
     char.bodyGroup.visible = false;
   } else {
-    // Keep the procedural character visible if a model cannot be created.
     char.bodyGroup.visible = true;
   }
   char.gender = gender;
 }
 
+export function disposeCharacter(char: ArticulatedCharacter) {
+  if (char.realisticMixer && char.realisticRoot) {
+    char.realisticMixer.stopAllAction();
+    char.realisticMixer.uncacheRoot(char.realisticRoot);
+  }
+  char.group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (!obj.userData.sharedGeometry) obj.geometry.dispose();
+      if (!obj.userData.sharedMaterial) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => m.dispose());
+      }
+    } else if (obj instanceof THREE.Sprite) {
+      obj.material.map?.dispose();
+      obj.material.dispose();
+    }
+  });
+}
+
+function applyRealisticSkinTint(char: ArticulatedCharacter, skinHex: string) {
+  char.realisticRig?.setSkinColor(skinHex);
+  if (!char.realisticRoot || char.realisticRoot.userData.avatarId !== 'male') return;
+  char.realisticRoot.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && !obj.userData.sharedMaterial) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (m instanceof THREE.MeshStandardMaterial && !m.map) {
+          m.color.set(skinHex);
+        }
+      });
+    }
+  });
+}
+
 export function syncCharacterAppearance(char: ArticulatedCharacter, app: CharacterAppearance) {
   if (char.gender !== app.gender) replaceCharacterAvatarModel(char, app.gender);
+  if (char.realisticRoot) {
+    applyRealisticSkinTint(char, app.skinColor);
+    char.realisticRig?.syncAppearance(app);
+  }
   const outfit = OUTFITS.find((o) => o.id === app.outfitId) ?? OUTFITS[0];
   char.shirtMeshes.forEach((m) => (m.material as THREE.MeshStandardMaterial).color.set(outfit.shirtHex));
   char.pantsMeshes.forEach((m) => (m.material as THREE.MeshStandardMaterial).color.set(outfit.pantsHex));
@@ -1152,7 +1238,12 @@ export function setCharacterExpressionOverride(
   app: CharacterAppearance,
   expression: CharacterAppearance['expression']
 ) {
-  const merged: CharacterAppearance = { ...app, expression: expression ?? 'normal' };
+  const expr = expression ?? 'normal';
+  if (char.realisticRig) {
+    char.realisticRig.winkSide =
+      expr === 'wink_left' ? 'left' : expr === 'wink_right' ? 'right' : 'none';
+  }
+  const merged: CharacterAppearance = { ...app, expression: expr };
   const nextKey = buildFaceTextureKey(merged);
   if (char.faceOverlay && char.lastFaceKey !== nextKey) {
     char.lastFaceKey = nextKey;
@@ -1228,6 +1319,16 @@ export function animateSelfiePose(
   isMoving: boolean,
   handPose: HandPoseId = 'peace'
 ) {
+  if (char.realisticRig) {
+    char.realisticRig.selfieMode = true;
+    char.realisticRig.selfieHandPose = handPose;
+    char.realisticRig.update({
+      mode: isMoving ? 'walk' : 'idle',
+      elapsed,
+      delta,
+      isFemale: char.gender === 'female',
+    });
+  }
   // Subtle natural sway while walking or standing
   const bob = isMoving ? Math.sin(char.gaitPhase) * 0.04 : Math.sin(elapsed * 2.2) * 0.025;
 
@@ -1308,13 +1409,26 @@ export function animateCharacterWalk(
   const cadence = THREE.MathUtils.clamp(speed * 2.45, 3.4, 9.6);
   char.gaitPhase += delta * cadence;
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 9, delta);
-  transitionRealisticLocomotion(char, speed >= 3.75 ? 'run' : 'walk', speed);
+  const mode = speed >= 3.75 ? 'run' : 'walk';
+  transitionRealisticLocomotion(char, mode, speed);
   if (char.realisticRoot) {
     const baseY = Number(char.realisticRoot.userData.idleBaseY ?? 0.045);
     char.realisticRoot.position.y = baseY + Math.abs(Math.sin(char.gaitPhase * 2)) * (runFactor ? 0.012 : 0.005);
     char.realisticRoot.rotation.z = Math.sin(char.gaitPhase) * 0.009;
+    if (char.realisticMixer) char.realisticMixer.update(delta);
+    if (char.realisticRig) {
+      char.realisticRig.selfieMode = false;
+      char.realisticRig.selfieHandPose = 'none';
+      char.realisticRig.update({
+        mode,
+        elapsed: char.gaitPhase,
+        delta,
+        isFemale: char.gender === 'female',
+      });
+    }
+    if (!char.bodyGroup.visible) return;
   }
-  if (char.realisticMixer) char.realisticMixer.update(delta);
+  updateProceduralBlink(char, delta);
 
   const w = char.gaitWeight;
   const p = char.gaitPhase;
@@ -1367,6 +1481,18 @@ export function animateCharacterWalk(
   char.headGroup.rotation.y = -char.spineGroup.rotation.y * 0.55;
 }
 
+function updateProceduralBlink(char: ArticulatedCharacter, delta: number) {
+  if (!char.procLeftLid || !char.procRightLid) return;
+  const nextTimer = (char.procBlinkTimer ?? 2.8) - delta;
+  char.procBlinkTimer = nextTimer <= -0.17 ? 2.9 + Math.random() * 2.2 : nextTimer;
+  const amt =
+    char.procBlinkTimer < 0 && char.procBlinkTimer > -0.17
+      ? Math.sin(((char.procBlinkTimer + 0.17) / 0.17) * Math.PI)
+      : 0;
+  char.procLeftLid.scale.y = Math.max(0.01, amt);
+  char.procRightLid.scale.y = Math.max(0.01, amt);
+}
+
 /** Calm smooth idle breathing & damped landing transition */
 export function animateCharacterIdle(
   char: ArticulatedCharacter,
@@ -1380,8 +1506,20 @@ export function animateCharacterIdle(
     const baseY = Number(char.realisticRoot.userData.idleBaseY ?? 0.045);
     char.realisticRoot.position.y = baseY + Math.sin(elapsed * 2.1) * 0.006;
     char.realisticRoot.rotation.z = THREE.MathUtils.damp(char.realisticRoot.rotation.z, Math.sin(elapsed * 1.1) * 0.006, 3.5, delta);
+    if (char.realisticMixer) char.realisticMixer.update(delta);
+    if (char.realisticRig) {
+      char.realisticRig.selfieHandPose = handPose;
+      char.realisticRig.selfieMode = false;
+      char.realisticRig.update({
+        mode: 'idle',
+        elapsed,
+        delta,
+        isFemale: char.gender === 'female',
+      });
+    }
+    if (!char.bodyGroup.visible) return;
   }
-  if (char.realisticMixer) char.realisticMixer.update(delta);
+  updateProceduralBlink(char, delta);
   const restHipY = GROUND_PAD + HIP_OFFSET_Y + THIGH_LEN + SHIN_LEN + SOLE_OFFSET;
 
   char.leftLeg.rotation.x = THREE.MathUtils.damp(char.leftLeg.rotation.x, 0, 9, delta);
@@ -1489,7 +1627,8 @@ export function buildPoliceOfficer(
       outfitId: 'out_business',
       accessoryId: 'acc_none',
     },
-    scale
+    scale,
+    { useRealisticModel: false }
   );
 
   const shirtColor = isTourist ? '#181E27' : '#857754';
