@@ -18,6 +18,11 @@ for insert to authenticated with check (
   and jsonb_array_length(ownership) = 1
   and ownership->0->>'ownerId' = auth.uid()::text
   and (ownership->0->>'sharePercent')::numeric = 100
+  and (contract_id is null or exists (
+    select 1 from public.prenuptial_contracts c
+    where c.id = contract_id and c.status = 'active'
+      and auth.uid() in (c.party_a, c.party_b)
+  ))
 );
 
 create or replace function public.sign_prenuptial_contract(contract_id uuid)
