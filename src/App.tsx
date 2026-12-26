@@ -930,6 +930,8 @@ export default function App() {
             onOpenHospital={() => setActiveSheet('hospital')}
             onEnterPark={enterParkRoom}
             onEnterHome={enterHomeRoom}
+            multiplayerPlayers={multiplayer.players}
+            onCallOnlinePlayer={multiplayer.startCall}
           />
         </Suspense>
       )}
