@@ -30,7 +30,6 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [propertyTitle, setPropertyTitle] = useState('');
   const [propertyRegion, setPropertyRegion] = useState(gameState.currentRegion);
   const [contractForProperty, setContractForProperty] = useState('');
-  const [creatorShare] = useState('50');
   const [casePartnerId, setCasePartnerId] = useState('');
   const [caseContractId, setCaseContractId] = useState('');
   const [claimText, setClaimText] = useState('');
@@ -123,8 +122,10 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
     if (!active) throw new Error('Inicia sesión primero.');
     if (propertyTitle.trim().length < 3) throw new Error('Escribe un nombre de propiedad de al menos 3 caracteres.');
     if (contractForProperty) {
-      const share = Number(creatorShare);
-      if (!Number.isFinite(share) || share < 0 || share > 100) throw new Error('Tu participación debe estar entre 0 y 100%.');
+      const agreement = contracts.find(c => c.id === contractForProperty);
+      if (!agreement || agreement.status !== 'active') throw new Error('Selecciona un contrato activo.');
+      const share = Number(agreement.terms?.[agreement.party_a === active.user.id ? 'property_share_party_a' : 'property_share_party_b']);
+      if (!Number.isFinite(share) || share < 0 || share > 100) throw new Error('El contrato no contiene participaciones válidas.');
       await gameRest('rpc/register_prenuptial_property', active, {
         method: 'POST',
         body: JSON.stringify({ property_title: propertyTitle.trim(), property_region: propertyRegion.trim(), prenup_id: contractForProperty, creator_share: share }),
