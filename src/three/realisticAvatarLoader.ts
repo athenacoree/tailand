@@ -14,11 +14,10 @@ export interface LoadedRealisticAvatar {
   stop: () => void;
 }
 
-// Keep the parsed source in memory so multiple players of the same model do not
-// trigger duplicate network requests. Each player receives an independent rig.
+// These filenames match the rigged GLB assets committed under public/assets/avatars.
 const MODEL_URLS: Record<RealisticAvatarId, string> = {
-  male: '/assets/avatars/male.glb',
-  female: '/assets/avatars/female.glb',
+  male: '/assets/avatars/man-base-character-rigged.glb',
+  female: '/assets/avatars/woman-base-character-rigged.glb',
 };
 
 const loader = new GLTFLoader();
