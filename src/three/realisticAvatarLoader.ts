@@ -74,7 +74,7 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
   return root;
 }
 
-function loadSource(id: RealisticAvatarId): Promise<GLTF> {
+function loadSource(id: RealisticAvatarId, onProgress?: (loadedBytes: number) => void): Promise<GLTF> {
   const cached = sourceCache.get(id);
   if (cached) return cached;
 
