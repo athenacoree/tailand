@@ -61,3 +61,33 @@ revoke execute on function public.file_divorce_case(uuid,uuid,uuid[]) from anon;
 revoke execute on function public.sign_prenuptial_contract(uuid) from anon;
 revoke execute on function public.submit_divorce_claim(uuid,text) from anon;
 revoke execute on function public.accept_relationship_request(uuid) from anon;
+
+
+create or replace function public.request_divorce_review(case_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare case_row public.divorce_cases;
+declare claimant_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into case_row from public.divorce_cases
+  where id = case_id and auth.uid() in (party_a, party_b);
+  if case_row.id is null then raise exception 'Case not found or player is not a party'; end if;
+  if case_row.status not in ('filed','negotiation') then raise exception 'Case is not awaiting review'; end if;
+  select count(distinct actor_id) into claimant_count
+  from public.divorce_case_events
+  where case_id = request_divorce_review.case_id
+    and event_type = 'claim_submitted'
+    and actor_id in (case_row.party_a, case_row.party_b);
+  if claimant_count < 2 then raise exception 'Both parties must submit a claim before review'; end if;
+  update public.divorce_cases set status = 'court_review' where id = case_id;
+  insert into public.divorce_case_events(case_id,actor_id,event_type,details)
+  values (case_id,auth.uid(),'review_requested',jsonb_build_object('claimants',claimant_count));
+end;
+$$;
+revoke all on function public.request_divorce_review(uuid) from public;
+revoke execute on function public.request_divorce_review(uuid) from anon;
+grant execute on function public.request_divorce_review(uuid) to authenticated;
