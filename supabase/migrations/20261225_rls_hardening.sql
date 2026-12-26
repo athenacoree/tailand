@@ -130,3 +130,15 @@ with check (
 revoke insert, update, delete on public.divorce_cases from authenticated;
 revoke insert, update, delete on public.divorce_case_events from authenticated;
 grant insert on public.divorce_case_events to authenticated;
+
+
+-- Prevent clients from forging court records or inserting divorce cases directly.
+drop policy if exists "A party may file divorce" on public.divorce_cases;
+drop policy if exists "Case parties add events" on public.divorce_case_events;
+revoke all on public.divorce_cases from public, anon, authenticated;
+grant select on public.divorce_cases to authenticated;
+revoke all on public.divorce_case_events from public, anon, authenticated;
+grant select on public.divorce_case_events to authenticated;
+-- Prenup changes are performed only through the validated signing RPC.
+revoke update, delete on public.prenuptial_contracts from public, anon, authenticated;
+grant select, insert on public.prenuptial_contracts to authenticated;
