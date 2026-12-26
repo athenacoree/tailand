@@ -86,6 +86,10 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
     if (!armature && object.name.toLowerCase().includes('armature')) armature = object;
     if (object instanceof THREE.SkinnedMesh) skinnedMeshes.push(object);
   });
+  if (skinnedMeshes.length === 0 || skinnedMeshes.some((mesh) => !mesh.skeleton || mesh.skeleton.bones.length === 0)) {
+    console.warn('[Sawasdee avatar] El GLB no contiene una malla esquelética válida:', id);
+    return null;
+  }
   const armatureScale = armature?.scale;
   const unitCorrection = armatureScale
     ? 1 / Math.max(0.0001, Math.min(
@@ -102,6 +106,17 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
   }
   root.scale.setScalar(1);
   root.updateMatrixWorld(true);
+  // Rebind after correcting the mesh node transform. Otherwise the bind matrix
+  // still describes the original 0.01-scale transform and can collapse the
+  // male rig even though its female counterpart appears in some scenes.
+  skinnedMeshes.forEach((mesh) => {
+    mesh.bind(mesh.skeleton, mesh.matrixWorld);
+    mesh.skeleton.update();
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    mesh.visible = true;
+    mesh.frustumCulled = false;
+  });
 
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
