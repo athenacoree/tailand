@@ -11,6 +11,8 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
   const [error, setError] = useState('');
   const [callState, setCallState] = useState<CallState>('idle');
+  const callStateRef = useRef<CallState>('idle');
+  callStateRef.current = callState;
   const [callPeerName, setCallPeerName] = useState('');
   const [incomingCall, setIncomingCall] = useState<{ userId: string; name: string } | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
@@ -71,7 +73,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
   const handleCallSignal = useCallback(async (signal: WorldCallSignal) => {
     try {
       if (signal.kind === 'offer') {
-        if (callState !== 'idle') {
+        if (callStateRef.current !== 'idle') {
           sendSignal(signal.fromUserId, signal.fromName, 'reject');
           return;
         }
@@ -96,7 +98,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       setError(cause instanceof Error ? cause.message : 'No se pudo establecer la llamada.');
       closePeer();
     }
-  }, [callState, closePeer, sendSignal]);
+  }, [closePeer, sendSignal]);
 
   useEffect(() => {
     let alive = true;
