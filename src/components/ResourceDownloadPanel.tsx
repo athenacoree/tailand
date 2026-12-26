@@ -9,17 +9,17 @@ const AVATAR_PACKAGES = [
   {
     id: 'male',
     title: 'Avatar masculino',
-    fileName: 'man-base-character-rigged.glb',
+    fileName: 'male.glb',
     size: '11,35 MB',
-    url: 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb',
+    url: '/assets/avatars/male.glb',
     detail: 'Malla riggeada · 24 huesos · caminar y correr',
   },
   {
     id: 'female',
     title: 'Avatar femenino',
-    fileName: 'woman-base-character-rigged.glb',
+    fileName: 'female.glb',
     size: '12,90 MB',
-    url: 'https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb',
+    url: '/assets/avatars/female.glb',
     detail: 'Malla riggeada · 24 huesos · caminar y correr',
   },
 ];
@@ -55,7 +55,7 @@ export const ResourceDownloadPanel: React.FC<ResourceDownloadPanelProps> = ({ on
             Recursos de avatar
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Descarga cada modelo por separado. Los archivos originales incluyen esqueleto y animaciones para caminar y correr.
+            Los modelos se sirven desde los archivos del propio juego. Cuando estén subidos a public/assets/avatars, podrás descargarlos desde aquí y el estudio los cargará sin depender de Grab3D.
           </p>
         </div>
 
@@ -87,12 +87,12 @@ export const ResourceDownloadPanel: React.FC<ResourceDownloadPanelProps> = ({ on
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
           <p className="text-xs font-bold text-amber-900">Optimización e instalación en el juego</p>
           <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-            Estos son los archivos originales. Los paquetes móviles optimizados, la instalación dentro del juego y la gestión del espacio local todavía están pendientes de implementar; esta pantalla descarga los GLB desde su fuente externa y no los instala automáticamente.
+            Estos son los archivos originales. Los modelos se cargan directamente desde el repositorio. La optimización móvil adicional y la gestión de espacio local siguen pendientes.
           </p>
         </div>
       </div>
       <footer className="border-t border-slate-100 px-5 py-3 text-[10px] text-slate-400">
-        Las descargas se sirven desde Grab3D. Comprueba el espacio disponible en tu dispositivo.
+        Los recursos se sirven desde Sawasdee Life. Comprueba el espacio disponible en tu dispositivo.
       </footer>
     </section>
   </div>
