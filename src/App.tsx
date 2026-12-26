@@ -431,6 +431,14 @@ export default function App() {
         onSend={multiplayer.sendMessage}
         onOpenAccount={() => { setMultiplayerOpen(false); setOnlinePanelOpen(true); }}
         worldLabel={currentCityMeta.nameEs}
+        onCallPlayer={multiplayer.startCall}
+        callState={multiplayer.callState}
+        callPeerName={multiplayer.callPeerName}
+        incomingCall={multiplayer.incomingCall}
+        remoteStream={multiplayer.remoteStream}
+        onAcceptCall={multiplayer.acceptCall}
+        onRejectCall={multiplayer.rejectCall}
+        onEndCall={multiplayer.endCall}
       />
       {/* Strictly mutually exclusive 3D worlds: City, Park, Fairground, and Home NEVER load simultaneously */}
       <div className="fixed inset-0 z-0">
