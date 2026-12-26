@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/thailand-life-interactions]
+    branches: [main, feature/thailand-life-interactions, feature/sawasdee-life-systems-supabase]
 
 permissions:
   contents: read

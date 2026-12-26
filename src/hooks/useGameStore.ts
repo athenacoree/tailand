@@ -134,6 +134,7 @@ export function createNewGame(
     baht: bg.startingBaht,
     savingsBaht: 2500,
     stats: { ...bg.stats },
+    needs: { hunger: 22, sleep: 18, fatigue: 8, motivation: 72 },
     profile: {
       name: fullName,
       age: 21 + Math.floor(Math.random() * 8),
@@ -215,6 +216,12 @@ function loadState(): GameState {
     return {
       ...parsed,
       savingsBaht: typeof parsed.savingsBaht === 'number' ? parsed.savingsBaht : 0,
+      needs: {
+        hunger: clamp(parsed.needs?.hunger ?? 22),
+        sleep: clamp(parsed.needs?.sleep ?? 18),
+        fatigue: clamp(parsed.needs?.fatigue ?? 8),
+        motivation: clamp(parsed.needs?.motivation ?? 72),
+      },
       profile: {
         ...parsed.profile,
         hasHealthInsurance: parsed.profile.hasHealthInsurance ?? false,
@@ -393,6 +400,13 @@ export function useGameStore() {
       baht: prev.baht + pay,
       hour: Math.min(23, prev.hour + 3),
       daysWorkedToday: prev.daysWorkedToday + 1,
+      needs: {
+        ...prev.needs,
+        hunger: clamp(prev.needs.hunger + 12),
+        sleep: clamp(prev.needs.sleep + 8),
+        fatigue: clamp(prev.needs.fatigue + 18),
+        motivation: clamp(prev.needs.motivation - 5),
+      },
       stats: applyStatDelta(prev.stats, {
         energy: -job.energyCost,
         sanuk: job.sanukDelta,
@@ -424,6 +438,11 @@ export function useGameStore() {
         baht: prev.baht - price,
         ateToday: prev.ateToday + 1,
         hour: Math.min(23, prev.hour + 1),
+        needs: {
+          ...prev.needs,
+          hunger: clamp(prev.needs.hunger - 34),
+          motivation: clamp(prev.needs.motivation + 3),
+        },
         stats: applyStatDelta(prev.stats, {
           energy: food.energy,
           health: food.health,
@@ -745,6 +764,13 @@ export function useGameStore() {
       return {
         ...prev,
         hour: Math.min(23, prev.hour + 2),
+        needs: {
+          ...prev.needs,
+          hunger: clamp(prev.needs.hunger + 5),
+          sleep: clamp(prev.needs.sleep + 7),
+          fatigue: clamp(prev.needs.fatigue + 9),
+          motivation: clamp(prev.needs.motivation + (done ? 12 : 2)),
+        },
         studyingDegreeId: done ? null : prev.studyingDegreeId,
         studyProgressDays: done ? 0 : nextProg,
         completedDegrees: done
@@ -1007,6 +1033,38 @@ export function useGameStore() {
     [flash]
   );
 
+  const restAtHome = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      hour: Math.min(23, prev.hour + 2),
+      needs: {
+        ...prev.needs,
+        sleep: clamp(prev.needs.sleep - 24),
+        fatigue: clamp(prev.needs.fatigue - 28),
+        motivation: clamp(prev.needs.motivation + 8),
+      },
+      stats: applyStatDelta(prev.stats, { energy: 24, sanuk: 5 }),
+      logs: appendLog(prev.logs, prev.day, 'Tomaste un descanso en casa para recuperar energía.', '+24 energía', 'positive'),
+    }));
+    flash('Descanso completado', 'positive');
+  }, [flash]);
+
+  const sleepAtHome = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      hour: Math.min(23, prev.hour + 5),
+      needs: {
+        hunger: clamp(prev.needs.hunger + 12),
+        sleep: 5,
+        fatigue: 5,
+        motivation: clamp(prev.needs.motivation + 12),
+      },
+      stats: applyStatDelta(prev.stats, { energy: 48, health: 3, sanuk: 7 }),
+      logs: appendLog(prev.logs, prev.day, 'Tomaste una siesta en casa y recuperaste energía.', '+48 energía', 'positive'),
+    }));
+    flash('Siesta completada', 'positive');
+  }, [flash]);
+
   const advanceDay = useCallback(() => {
     setState((prev) => {
       const nextDay = prev.day + 1;
@@ -1044,6 +1102,12 @@ export function useGameStore() {
         ...prev,
         day: nextDay,
         monthIndex: nextMonth,
+        needs: {
+          hunger: clamp(prev.needs.hunger + 18),
+          sleep: clamp(prev.needs.sleep + 20),
+          fatigue: clamp(prev.needs.fatigue + 7),
+          motivation: clamp(prev.needs.motivation + (prev.needs.fatigue > 75 ? -8 : 3)),
+        },
         hour: 8,
         baht: Math.max(0, prev.baht + net),
         savingsBaht: prev.savingsBaht + interest,
@@ -1052,8 +1116,12 @@ export function useGameStore() {
         ateToday: 0,
         pendingEvent: nextEvent,
         stats: applyStatDelta(prev.stats, {
-          energy: Math.min(100, 62 + assetEnergyBonus),
-          health: prev.ateToday > 0 || prev.profile.hasHealthInsurance ? 4 : -4,
+          energy: Math.min(100, 62 + assetEnergyBonus)
+            + (prev.needs.sleep > 80 ? -12 : 0)
+            + (prev.needs.fatigue > 85 ? -8 : 0),
+          health: (prev.ateToday > 0 || prev.profile.hasHealthInsurance ? 4 : -4)
+            - (prev.needs.hunger > 80 ? 5 : 0)
+            - (prev.needs.sleep > 85 ? 4 : 0),
           sanuk: assetSanukBonus,
         }),
         logs: appendLog(
@@ -1395,7 +1463,15 @@ export function useGameStore() {
           flash('Archivo de respaldo no válido', 'warning');
           return false;
         }
-        setState(parsed);
+        setState({
+          ...parsed,
+          needs: {
+            hunger: clamp(parsed.needs?.hunger ?? 22),
+            sleep: clamp(parsed.needs?.sleep ?? 18),
+            fatigue: clamp(parsed.needs?.fatigue ?? 8),
+            motivation: clamp(parsed.needs?.motivation ?? 72),
+          },
+        });
         flash('Partida restaurada correctamente', 'positive');
         return true;
       } catch {
@@ -1598,6 +1674,8 @@ export function useGameStore() {
     interactContact,
     resolveEvent,
     advanceDay,
+    restAtHome,
+    sleepAtHome,
     updateAppearance,
     completeAccountSetup,
     buyOrEquipOutfit,
