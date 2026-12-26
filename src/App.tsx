@@ -423,7 +423,7 @@ export default function App() {
         <span>Cuenta</span>
       </button>
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
-      <button type="button" onClick={() => setMultiplayerOpen(true)} className="fixed right-3 top-[58px] z-[60] flex h-9 items-center gap-2 rounded-full border border-white/70 bg-white/90 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir mundo compartido">
+      <button type="button" onClick={() => setMultiplayerOpen(true)} className="fixed right-3 top-[98px] z-[60] flex h-9 items-center gap-2 rounded-full border border-white/70 bg-white/90 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir mundo compartido">
         <span className={multiplayer.status === 'connected' ? 'h-2 w-2 rounded-full bg-emerald-500' : 'h-2 w-2 rounded-full bg-slate-400'} />
         <span>Online · {multiplayer.players.length + (multiplayer.session ? 1 : 0)}</span>
       </button>
