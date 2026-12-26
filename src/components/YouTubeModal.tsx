@@ -22,6 +22,13 @@ export interface OfficialThaiChannel {
 }
 
 export const YOUTUBE_PLAYLIST: YouTubeChannelItem[] = [
+  // The living-room TV always starts with this official Sech & Omar Courtz video.
+  { id: 'yt_omar_baby', videoId: 'vEDQUdQQ5Pg', title: 'BABY · Video Oficial', artist: 'Sech & Omar Courtz', tag: 'Inicio automático' },
+  { id: 'yt_omar_baby_schai', videoId: 'e2z11oiqAls', title: 'BABY SCHAI · Video Oficial', artist: 'Omar Courtz', tag: 'Omar Courtz' },
+  { id: 'yt_omar_luces', videoId: 'SaVMFl6MGq8', title: 'LUCES DE COLORES · Video Oficial', artist: 'Omar Courtz', tag: 'Omar Courtz' },
+  { id: 'yt_omar_una_noti', videoId: 'en6pByH9azE', title: 'UNA NOTi · Video Oficial', artist: 'Omar Courtz', tag: 'Omar Courtz' },
+  { id: 'yt_omar_beachy', videoId: 'gdeOO8JOsM4', title: 'BEACHY', artist: 'Omar Courtz', tag: 'Omar Courtz' },
+  { id: 'yt_omar_amandita', videoId: 'bVmINs5j90E', title: 'AMANDITA', artist: 'Omar Courtz', tag: 'Omar Courtz' },
   { id: 'yt_bkk_4k', videoId: 'hd6rZM5wlww', title: 'Bangkok 4K · Recorrido en vivo', artist: 'Thailand Walking Tour', tag: 'Ciudad 4K' },
   { id: 'yt_lofi_live', videoId: 'jfKfPfyJRdk', title: 'Lofi Girl · Radio Chill 24/7', artist: 'Lofi Girl Live', tag: 'Música en vivo' },
   { id: 'yt_film_1', videoId: 'Way9Dexny3w', title: 'Dune: Part Two · Official Trailer', artist: 'Warner Bros. Pictures', tag: 'Cine' },
@@ -133,15 +140,9 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({
     return YOUTUBE_PLAYLIST;
   });
 
-  const [activeVideoId, setActiveVideoId] = useState<string>(() => {
-    try {
-      const last = localStorage.getItem(LAST_VIDEO_KEY);
-      if (last && /^[A-Za-z0-9_-]{11}$/.test(last)) return last;
-    } catch {
-      // ignore
-    }
-    return YOUTUBE_PLAYLIST[0].videoId;
-  });
+  // Each time the house scene mounts, start the TV from BABY instead of
+  // restoring a previously selected channel. The remote can still change it.
+  const [activeVideoId, setActiveVideoId] = useState<string>(YOUTUBE_PLAYLIST[0].videoId);
 
   const [customInput, setCustomInput] = useState('');
   const [remoteTab, setRemoteTab] = useState<'playlist' | 'thai' | 'news'>('playlist');
@@ -260,7 +261,7 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({
         <div className="aspect-video bg-black">
           <iframe
             key={activeVideoId}
-            src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?rel=0&modestbranding=1&enablejsapi=1`}
+            src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?rel=0&modestbranding=1&enablejsapi=1&autoplay=1&mute=1&playsinline=1`}
             title={selected.title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             referrerPolicy="strict-origin-when-cross-origin"
