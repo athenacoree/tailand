@@ -5,6 +5,7 @@ import { HeaderBar } from './components/HeaderBar';
 import type { LocalSheetKind } from './components/LocalThingsSheet';
 import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
+import { SawasdeeOnlinePanel } from './components/SawasdeeOnlinePanel';
 import type { WalkSpeedMode } from './components/SceneControlsHUD';
 import { TravelTransitionOverlay } from './components/TravelTransitionOverlay';
 import { RegionalCityId, THAILAND_CITIES, ThailandCityId } from './data/thailandCities';
@@ -147,6 +148,7 @@ export default function App() {
       return false;
     }
   });
+  const [onlinePanelOpen, setOnlinePanelOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneLoaded, setPhoneLoaded] = useState(false);
   const [policeDispatchId, setPoliceDispatchId] = useState(0);
@@ -407,6 +409,11 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
+      <button type="button" onClick={() => setOnlinePanelOpen(true)} className="fixed right-3 top-3 z-[60] flex h-10 items-center gap-2 rounded-full border border-white/70 bg-white/85 px-3 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir cuenta y vida compartida">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-teal-800">☁</span>
+        <span>Cuenta</span>
+      </button>
+      {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
       {/* Strictly mutually exclusive 3D worlds: City, Park, Fairground, and Home NEVER load simultaneously */}
       <div className="fixed inset-0 z-0">
         {activeScene === 'city' ? (
