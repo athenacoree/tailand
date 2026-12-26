@@ -76,13 +76,16 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
   });
   root.userData.animationClips = gltf.animations;
 
-  // These two source GLBs store vertex positions in metres but export the
-  // Armature node with an extra 0.01 scale. Compensate that unit mismatch
-  // before measuring the skinned mesh; otherwise the world can receive a
-  // character roughly 100x too small depending on when bounds are evaluated.
-  const armature = root.children.find((child) =>
-    child.name.toLowerCase().includes('armature')
-  );
+  // Both GLBs keep the Armature at 0.01 while the skinned mesh vertices
+  // are authored in metre units. Scaling the whole root also scales every
+  // joint translation and breaks the skeleton. Apply the unit correction to
+  // the skinned mesh node only, leaving the armature and joint transforms intact.
+  let armature: THREE.Object3D | undefined;
+  const skinnedMeshes: THREE.SkinnedMesh[] = [];
+  root.traverse((object) => {
+    if (!armature && object.name.toLowerCase().includes('armature')) armature = object;
+    if (object instanceof THREE.SkinnedMesh) skinnedMeshes.push(object);
+  });
   const armatureScale = armature?.scale;
   const unitCorrection = armatureScale
     ? 1 / Math.max(0.0001, Math.min(
@@ -91,14 +94,20 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
         Math.abs(armatureScale.z)
       ))
     : 1;
-  root.scale.setScalar(unitCorrection);
+  if (unitCorrection !== 1) {
+    skinnedMeshes.forEach((mesh) => {
+      mesh.scale.multiplyScalar(unitCorrection);
+      mesh.updateMatrix();
+    });
+  }
+  root.scale.setScalar(1);
   root.updateMatrixWorld(true);
 
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
-  const fitScale = size.y > 0.001 ? 1.82 / size.y : 1;
-  root.scale.multiplyScalar(fitScale);
+  const fitScale = size.y > 0.001 && Number.isFinite(size.y) ? 1.82 / size.y : 1;
+  root.scale.setScalar(fitScale);
   root.position.set(
     -center.x * fitScale,
     -bounds.min.y * fitScale,
