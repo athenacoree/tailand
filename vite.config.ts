@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import {createHash} from 'node:crypto';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
@@ -12,7 +13,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -55,8 +56,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,glb}'],
+          maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
           navigateFallback: null,
           runtimeCaching: [
             {
@@ -109,6 +110,34 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      {
+        name: 'sawasdee-release-manifest',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const packageJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as {version?: string};
+          const included = /\\.(js|css|html|ico|png|svg|jpe?g|webp|woff2?|glb)$/i;
+          const walk = (directory: string): string[] => fs.readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
+            const fullPath = path.join(directory, entry.name);
+            return entry.isDirectory() ? walk(fullPath) : [fullPath];
+          });
+          const assets = walk(distDir)
+            .filter((file) => included.test(file) && !file.endsWith('release-manifest.json') && !file.endsWith('.map'))
+            .map((file) => {
+              const bytes = fs.readFileSync(file);
+              return {
+                path: path.relative(distDir, file).split(path.sep).join('/'),
+                size: bytes.byteLength,
+                hash: createHash('sha256').update(bytes).digest('hex'),
+              };
+            });
+          fs.writeFileSync(
+            path.join(distDir, 'release-manifest.json'),
+            JSON.stringify({version: packageJson.version ?? '0.1.0', assets}),
+          );
         },
       },
     ],
