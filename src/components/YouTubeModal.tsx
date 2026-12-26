@@ -132,10 +132,17 @@ export const YouTubeTvModal: React.FC<YouTubeTvModalProps> = ({
       const raw = localStorage.getItem(SAVED_VIDEOS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as YouTubeChannelItem[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          // Keep the new curated defaults (BABY first) while preserving user-added videos.
+          const byVideoId = new Map<string, YouTubeChannelItem>();
+          [...YOUTUBE_PLAYLIST, ...parsed].forEach((item) => {
+            if (item && typeof item.videoId === 'string') byVideoId.set(item.videoId, item);
+          });
+          return Array.from(byVideoId.values()).slice(0, 12);
+        }
       }
     } catch {
-      // ignore
+      // ignore invalid local playlist and use curated defaults
     }
     return YOUTUBE_PLAYLIST;
   });
