@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
 import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
-import { fetchWorldMessages, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
+import { fetchDirectMessages, fetchWorldMessages, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
 export function useMultiplayerWorld(worldKey: string | null, playerName: string, appearance: CharacterAppearance, visibleInCity: boolean) {
   const [session, setSession] = useState<GameAuthSession | null>(null);
   const [players, setPlayers] = useState<WorldPlayer[]>([]);
   const [messages, setMessages] = useState<WorldMessage[]>([]);
+  const [directMessages, setDirectMessages] = useState<WorldDirectMessage[]>([]);
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
   const [error, setError] = useState('');
   const [callState, setCallState] = useState<CallState>('idle');
@@ -129,10 +130,13 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     let alive = true;
     setError('');
     setMessages([]);
+    setDirectMessages([]);
+    fetchDirectMessages(session).then(rows => { if (alive) setDirectMessages(rows); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudieron cargar los mensajes privados.'); });
     fetchWorldMessages(worldKey, session).then(rows => { if (alive) setMessages(rows); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar el chat.'); });
     const connection = new WorldRealtimeConnection(worldKey, session, playerName, appearance, visibleInCity, {
       onPlayers: next => { if (alive) setPlayers(next); },
       onMessage: message => { if (alive) setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-60)); },
+      onDirectMessage: message => { if (alive) setDirectMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-200)); },
       onCallSignal: signal => { if (alive) void handleCallSignal(signal); },
       onStatus: (next, detail) => { if (alive) { setStatus(next); if (detail) setError(detail); } },
     });
@@ -160,6 +164,14 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       throw cause;
     }
   }, [worldKey, session, playerName]);
+
+  const sendPrivateMessage = useCallback(async (recipientId: string, body: string) => {
+    if (!session) throw new Error('Inicia sesión para enviar mensajes privados.');
+    const message = await persistDirectMessage(session, recipientId, body);
+    setDirectMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-200));
+    connectionRef.current?.publishDirectMessage(message);
+    return message;
+  }, [session]);
 
   const startCall = useCallback(async (player: WorldPlayer) => {
     if (!session || status !== 'connected') throw new Error('Conéctate al mundo antes de llamar.');
@@ -212,5 +224,5 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     closePeer();
   }, [sendSignal, closePeer]);
 
-  return { session, players, messages, status, error, publishPosition, sendMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
+  return { session, players, messages, directMessages, status, error, publishPosition, sendMessage, sendPrivateMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
 }
