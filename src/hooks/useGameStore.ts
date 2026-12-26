@@ -1116,11 +1116,12 @@ export function useGameStore() {
         ateToday: 0,
         pendingEvent: nextEvent,
         stats: applyStatDelta(prev.stats, {
-          energy: Math.min(100, 62 + assetEnergyBonus),
+          energy: Math.min(100, 62 + assetEnergyBonus)
+            + (prev.needs.sleep > 80 ? -12 : 0)
+            + (prev.needs.fatigue > 85 ? -8 : 0),
           health: (prev.ateToday > 0 || prev.profile.hasHealthInsurance ? 4 : -4)
             - (prev.needs.hunger > 80 ? 5 : 0)
             - (prev.needs.sleep > 85 ? 4 : 0),
-          energy: (prev.needs.sleep > 80 ? -12 : 0) + (prev.needs.fatigue > 85 ? -8 : 0),
           sanuk: assetSanukBonus,
         }),
         logs: appendLog(
