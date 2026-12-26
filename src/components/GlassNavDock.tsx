@@ -99,6 +99,15 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
   const isOnline = useOnlineStatus();
   const [openPanel, setOpenPanel] = useState<'none' | 'menu' | 'notifications'>('none');
   const [menuPage, setMenuPage] = useState(0);
+  const [dockOrientation, setDockOrientation] = useState<'horizontal' | 'vertical'>(() => {
+    try { return window.localStorage.getItem('sawasdee_dock_orientation') === 'vertical' ? 'vertical' : 'horizontal'; }
+    catch { return 'horizontal'; }
+  });
+  const toggleDockOrientation = () => setDockOrientation((current) => {
+    const next = current === 'horizontal' ? 'vertical' : 'horizontal';
+    try { window.localStorage.setItem('sawasdee_dock_orientation', next); } catch { /* local preference is optional */ }
+    return next;
+  });
 
   // Close floating bubbles cleanly with Escape
   useEffect(() => {
@@ -268,6 +277,9 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
           aria-label="Barra de estado y menú"
           className={`nav-pill-glass flex ${dockPosition === "bottom" ? "h-[48px] flex-row items-center gap-1 px-2" : "min-h-[168px] w-[52px] flex-col items-center gap-1.5 px-1.5 py-2"} rounded-full`}
         >
+          {/* Orientation is a local preference and works offline. */}
+          {dockOrientation === 'vertical' && <span className="text-[8px] font-bold text-slate-500 [writing-mode:vertical-rl]">MENÚ</span>}
+
           {/* Real online / offline status */}
           <div className={`flex items-center gap-2 rounded-full bg-white/55 ${dockPosition === "bottom" ? "px-3 py-1.5" : "h-9 w-9 justify-center"} text-xs font-semibold text-slate-800 whitespace-nowrap`}>
             <span
