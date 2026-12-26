@@ -488,7 +488,7 @@ export default function App() {
               thaiClock={thaiClock}
               speedMode={speedMode}
               holdingPhone={phoneOpen}
-              remotePlayers={multiplayer.players}
+              remotePlayers={visibleCityPlayers}
               onPlayerPosition={multiplayer.publishPosition}
               onOpenMiniMap={() => openMiniMap('thailand')}
               onBackToBangkok={() => handleTravelToCity('bangkok', 'flight')}
