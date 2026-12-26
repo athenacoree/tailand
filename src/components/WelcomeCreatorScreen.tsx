@@ -229,6 +229,13 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
             </form>
           </main>
         )}
+
+        {step === 'welcome' && (
+          <footer className="pb-3 pt-1 text-center">
+            <p className="text-[11px] font-bold tracking-wide text-slate-600">Creado por MBM</p>
+            <p className="mt-0.5 text-[10px] font-medium text-slate-500">Marlon Baez Mendez</p>
+          </footer>
+        )}
       </div>
     </div>
   );
