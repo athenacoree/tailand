@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CHULA_BUILDINGS, CHULA_ROOMS, UniversityRoomId } from '../data/thailandCities';
 import {
+  dampAngle,
   animateCharacterIdle,
   animateCharacterWalk,
   animatePlayerMarker,
@@ -424,12 +425,7 @@ export const UniversityCampusScene3D: React.FC<UniversityCampusScene3DProps> = (
         _target.lerpVectors(a, b, npc.t);
         const safe = resolveCollisions({ x: _target.x, z: _target.z }, uni.colliders, 0.48);
         npc.char.group.position.set(safe.x, 0, safe.z);
-        npc.char.group.rotation.y = THREE.MathUtils.damp(
-          npc.char.group.rotation.y,
-          Math.atan2(b.x - a.x, b.z - a.z),
-          8,
-          delta
-        );
+        npc.char.group.rotation.y = dampAngle(npc.char.group.rotation.y, Math.atan2(b.x - a.x, b.z - a.z), 8, delta);
         animateCharacterWalk(npc.char, delta, npc.speed);
       }
 
@@ -465,7 +461,7 @@ export const UniversityCampusScene3D: React.FC<UniversityCampusScene3DProps> = (
         );
         pGroup.position.x = safe.x;
         pGroup.position.z = safe.z;
-        pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+        pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
         animateCharacterWalk(uni.player, delta, moveRate);
       } else if (moveTargetRef.current) {
         _dir.subVectors(moveTargetRef.current, pGroup.position);
@@ -481,7 +477,7 @@ export const UniversityCampusScene3D: React.FC<UniversityCampusScene3DProps> = (
           );
           pGroup.position.x = safe.x;
           pGroup.position.z = safe.z;
-          pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+          pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
           animateCharacterWalk(uni.player, delta, moveRate);
         } else {
           moveTargetRef.current = null;
