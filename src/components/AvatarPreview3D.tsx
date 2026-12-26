@@ -12,6 +12,7 @@ import {
 import avatarStudioBg from '../assets/images/avatar_studio_bg_1798172556824.jpg';
 import { CharacterAppearance } from '../types/game';
 import { GameLanguage, translate } from '../i18n';
+import { LoadedRealisticAvatar, loadRealisticAvatar } from '../three/realisticAvatarLoader';
 
 interface AvatarPreview3DProps {
   appearance: CharacterAppearance;
@@ -37,6 +38,8 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   const lastGenderRef = useRef(appearance.gender);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const [failed, setFailed] = useState(false);
+  const realisticRef = useRef<LoadedRealisticAvatar | null>(null);
+  const realisticLoadToken = useRef(0);
 
   appRef.current = appearance;
   focusRef.current = focusMode;
@@ -45,8 +48,15 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
+
     if (lastGenderRef.current !== appearance.gender) {
       lastGenderRef.current = appearance.gender;
+      const token = ++realisticLoadToken.current;
+      if (realisticRef.current) {
+        scene.remove(realisticRef.current.root);
+        realisticRef.current.stop();
+        realisticRef.current = null;
+      }
       if (charRef.current) {
         scene.remove(charRef.current.group);
         charRef.current.group.traverse((obj) => {
@@ -61,6 +71,27 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
       if (displayName) setCharacterNameLabel(next, displayName);
       scene.add(next.group);
       charRef.current = next;
+
+      loadRealisticAvatar(appearance.gender === 'female' ? 'female' : 'male')
+        .then((loaded) => {
+          if (token !== realisticLoadToken.current || sceneRef.current !== scene) {
+            loaded.stop();
+            return;
+          }
+          const bounds = new THREE.Box3().setFromObject(loaded.root);
+          const size = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const scale = size.y > 0 ? 1.9 / size.y : 1;
+          loaded.root.scale.setScalar(scale);
+          loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+          next.group.visible = false;
+          scene.add(loaded.root);
+          loaded.play('walk');
+          realisticRef.current = loaded;
+        })
+        .catch(() => {
+          // Keep the procedural avatar visible if the external model cannot load.
+        });
     } else if (charRef.current) {
       syncCharacterAppearance(charRef.current, appearance);
       if (displayName !== undefined) setCharacterNameLabel(charRef.current, displayName);
@@ -153,6 +184,27 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     if (nameRef.current) setCharacterNameLabel(avatar, nameRef.current);
     charRef.current = avatar;
     scene.add(avatar.group);
+    const initialLoadToken = ++realisticLoadToken.current;
+    loadRealisticAvatar(appRef.current.gender === 'female' ? 'female' : 'male')
+      .then((loaded) => {
+        if (initialLoadToken !== realisticLoadToken.current || !alive) {
+          loaded.stop();
+          return;
+        }
+        const bounds = new THREE.Box3().setFromObject(loaded.root);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const scale = size.y > 0 ? 1.9 / size.y : 1;
+        loaded.root.scale.setScalar(scale);
+        loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+        avatar.group.visible = false;
+        scene.add(loaded.root);
+        loaded.play('walk');
+        realisticRef.current = loaded;
+      })
+      .catch(() => {
+        // Procedural avatar remains available if remote loading is blocked.
+      });
 
     let lastFocus = focusRef.current;
     let userDragging = false;
@@ -225,6 +277,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
         camera.position.lerp(targetPos, Math.min(1, delta * 8));
       }
 
+      if (realisticRef.current) realisticRef.current.update(delta);
       if (charRef.current) {
         animateCharacterIdle(charRef.current, elapsed, delta, appRef.current.handPose ?? 'none');
         if (focusRef.current === 'face') {
@@ -268,6 +321,9 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
         container.removeChild(renderer.domElement);
       }
       charRef.current = null;
+      realisticLoadToken.current += 1;
+      realisticRef.current?.stop();
+      realisticRef.current = null;
       sceneRef.current = null;
     };
   }, []);

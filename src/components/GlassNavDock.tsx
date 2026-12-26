@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bell,
+  Download,
   Briefcase,
   Building2,
   ChevronDown,
@@ -33,6 +34,7 @@ export type DockMenuAction =
   | 'overview'
   | 'housing'
   | 'wardrobe'
+  | 'resources'
   | 'jobs'
   | 'market'
   | 'cafe'
@@ -83,6 +85,7 @@ const MENU_ITEMS: MenuItemDef[] = [
   { id: 'enter_park', label: 'Parque Lumpini 3D', icon: Trees, accentClass: 'text-[#0B6E69]' },
   { id: 'housing', label: 'Casas y villas', icon: Home, accentClass: 'text-[#0B6E69]' },
   { id: 'wardrobe', label: 'Ropa y estilo', icon: Shirt, accentClass: 'text-[#0B6E69]' },
+  { id: 'resources', label: 'Descarga de recursos', icon: Download, accentClass: 'text-[#0B6E69]' },
   { id: 'cafe', label: 'Café Cha Yen', icon: Coffee, accentClass: 'text-[#D97706]' },
   { id: 'muaythai', label: 'Club Muay Thai', icon: Flame, accentClass: 'text-rose-700' },
   { id: 'spa', label: 'Spa Nuad Thai', icon: Flower2, accentClass: 'text-[#0B6E69]' },
