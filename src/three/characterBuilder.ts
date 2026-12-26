@@ -9,6 +9,7 @@ import {
   HandPoseId,
 } from '../types/game';
 import { buildFaceCanvasTexture, buildFaceTextureKey } from './faceTextureBuilder';
+import { createPreparedAvatar } from './realisticAvatarLoader';
 
 export interface ArticulatedFingers {
   thumb: THREE.Group;
@@ -67,6 +68,8 @@ export interface ArticulatedCharacter {
   lastFacePixelKey?: string;
   baseScale: number;
   gender: GenderOption;
+  realisticRoot?: THREE.Group;
+  realisticMixer?: THREE.AnimationMixer;
 }
 
 const THIGH_LEN = 0.39;
@@ -922,6 +925,17 @@ export function buildCompositeCharacter(
     gender: appearance.gender,
   };
 
+  const realisticRoot = createPreparedAvatar(appearance.gender === 'female' ? 'female' : 'male');
+  if (realisticRoot) {
+    bodyGroup.visible = false;
+    realisticRoot.position.y += 0.045;
+    group.add(realisticRoot);
+    character.realisticRoot = realisticRoot;
+    const mixer = new THREE.AnimationMixer(realisticRoot);
+    character.realisticMixer = mixer;
+    const clips = (realisticRoot as THREE.Group & { userData: { clips?: THREE.AnimationClip[] } }).userData.clips;
+    if (clips?.length) mixer.clipAction(clips[0]).play();
+  }
   syncCharacterAppearance(character, appearance);
   return character;
 }
@@ -1218,6 +1232,7 @@ export function animateCharacterWalk(
   const cadence = THREE.MathUtils.clamp(speed * 2.45, 3.4, 9.6);
   char.gaitPhase += delta * cadence;
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 9, delta);
+  if (char.realisticMixer) char.realisticMixer.update(delta);
 
   const w = char.gaitWeight;
   const p = char.gaitPhase;
@@ -1278,6 +1293,7 @@ export function animateCharacterIdle(
   handPose: HandPoseId = 'none'
 ) {
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 0, 7, delta);
+  if (char.realisticMixer) char.realisticMixer.update(delta);
   const restHipY = GROUND_PAD + HIP_OFFSET_Y + THIGH_LEN + SHIN_LEN + SOLE_OFFSET;
 
   char.leftLeg.rotation.x = THREE.MathUtils.damp(char.leftLeg.rotation.x, 0, 9, delta);
