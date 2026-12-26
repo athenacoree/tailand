@@ -15,6 +15,7 @@ interface WelcomeCreatorScreenProps {
     name: string;
     username: string;
     email: string;
+    password: string;
     age: number;
     appearance: CharacterAppearance;
   }) => void;
@@ -37,6 +38,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
   const [name, setName] = useState(initialName || 'Ari');
   const [username, setUsername] = useState(initialUsername || '');
   const [email, setEmail] = useState(initialEmail || '');
+  const [password, setPassword] = useState('');
   const [age, setAge] = useState(initialAge || 22);
   const [appearance, setAppearance] = useState<CharacterAppearance>(initialAppearance);
   const [focusMode, setFocusMode] = useState<'full' | 'face'>('full');
@@ -79,11 +81,19 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
 
   const clearPaint = () => handleAppearanceChange({ facePixelPaint: '{}', facePixelDepth: 0 });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
     if (cleanName.length < 2) {
       setError(t('nameError'));
+      return;
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+      setError('Introduce un correo electrónico válido.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     setError('');
@@ -91,6 +101,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
       name: cleanName.slice(0, 22),
       username: username.trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 20),
       email: email.trim().slice(0, 60),
+      password,
       age: Math.min(80, Math.max(16, age || 22)),
       appearance,
     });
@@ -192,6 +203,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
                       <label className="block"><span className="mb-1 block text-[11px] font-medium text-slate-600">{t('age')}</span><input type="number" min={16} max={80} value={age} onChange={(e) => setAge(Number(e.target.value))} className="h-10 w-full rounded-xl bg-slate-50 px-3 text-sm text-slate-900 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-[#0B6E69] focus:outline-none" /></label>
                     </div>
                     <label className="block"><span className="mb-1 block text-[11px] font-medium text-slate-600">{t('email')}</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="h-10 w-full rounded-xl bg-slate-50 px-3 text-sm text-slate-900 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-[#0B6E69] focus:outline-none" /></label>
+                    <label className="block"><span className="mb-1 block text-[11px] font-medium text-slate-600">Contraseña (mínimo 8 caracteres)</span><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required placeholder="Crea tu contraseña" className="h-10 w-full rounded-xl bg-slate-50 px-3 text-sm text-slate-900 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-[#0B6E69] focus:outline-none" /></label>
                   </div>
                   {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
                   <button type="submit" className="tap-spring mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B6E69] text-sm font-bold text-white shadow-sm hover:bg-[#095955]">{t('enter')}<ArrowRight className="h-4 w-4" /></button>
