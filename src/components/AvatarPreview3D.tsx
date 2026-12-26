@@ -86,6 +86,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
           loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
           next.group.visible = false;
           scene.add(loaded.root);
+          loaded.play('walk');
           realisticRef.current = loaded;
         })
         .catch(() => {
@@ -198,6 +199,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
         loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
         avatar.group.visible = false;
         scene.add(loaded.root);
+        loaded.play('walk');
         realisticRef.current = loaded;
       })
       .catch(() => {
