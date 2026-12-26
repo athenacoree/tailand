@@ -22,12 +22,62 @@ const MODEL_URLS: Record<RealisticAvatarId, string> = {
 
 const loader = new GLTFLoader();
 const sourceCache = new Map<RealisticAvatarId, Promise<GLTF>>();
+const loadedSources = new Map<RealisticAvatarId, GLTF>();
+export interface AvatarPreparationProgress { loaded: number; total: number; percent: number; current: string; }
+let preparationProgress: AvatarPreparationProgress = { loaded: 0, total: 0, percent: 0, current: 'Preparando modelos…' };
+const progressListeners = new Set<(progress: AvatarPreparationProgress) => void>();
+function publishProgress(next: AvatarPreparationProgress) {
+  preparationProgress = next;
+  progressListeners.forEach((listener) => listener(next));
+}
+export function subscribeAvatarPreparation(listener: (progress: AvatarPreparationProgress) => void) {
+  progressListeners.add(listener); listener(preparationProgress);
+  return () => progressListeners.delete(listener);
+}
+export function getAvatarPreparationProgress() { return preparationProgress; }
+export async function prepareGameAvatars(): Promise<void> {
+  const ids: RealisticAvatarId[] = ['male', 'female'];
+  const sizes: Record<RealisticAvatarId, number> = { male: 11354468, female: 12902608 };
+  const total = ids.reduce((sum, id) => sum + sizes[id], 0);
+  let loaded = 0;
+  publishProgress({ loaded, total, percent: 0, current: 'Preparando avatares…' });
+  for (const id of ids) {
+    publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: id === 'male' ? 'Cargando avatar masculino…' : 'Cargando avatar femenino…' });
+    const gltf = await loadSource(id);
+    loadedSources.set(id, gltf);
+    loaded += sizes[id];
+    publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: 'Finalizando modelos…' });
+  }
+  publishProgress({ loaded: total, total, percent: 100, current: '¡El mundo está listo!' });
+}
+export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null {
+  const gltf = loadedSources.get(id);
+  if (!gltf) return null;
+  const root = clone(gltf.scene) as THREE.Group;
+  root.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      object.geometry = object.geometry.clone();
+      object.material = Array.isArray(object.material)
+        ? object.material.map((material) => material.clone())
+        : object.material.clone();
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+  const bounds = new THREE.Box3().setFromObject(root);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const scale = size.y > 0 ? 1.82 / size.y : 1;
+  root.scale.setScalar(scale);
+  root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+  return root;
+}
 
 function loadSource(id: RealisticAvatarId): Promise<GLTF> {
   const cached = sourceCache.get(id);
   if (cached) return cached;
 
-  const request = loader.loadAsync(MODEL_URLS[id]).catch((error: unknown) => {
+  const request = loader.loadAsync(MODEL_URLS[id]).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
     // A failed request must not poison the cache; a later retry can succeed.
     sourceCache.delete(id);
     throw error;
