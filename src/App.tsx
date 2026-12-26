@@ -932,6 +932,9 @@ export default function App() {
             onEnterHome={enterHomeRoom}
             multiplayerPlayers={multiplayer.players}
             onCallOnlinePlayer={multiplayer.startCall}
+            directMessages={multiplayer.directMessages}
+            currentUserId={multiplayer.session?.user.id}
+            onSendPrivateMessage={multiplayer.sendPrivateMessage}
           />
         </Suspense>
       )}
