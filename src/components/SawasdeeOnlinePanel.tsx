@@ -10,7 +10,7 @@ interface Props {
 }
 type ContractRow = { id: string; party_a: string; party_b: string; terms: Record<string, unknown>; status: string; signatures: string[]; created_at: string };
 type PropertyRow = { id: string; title: string; region_id: string; contract_id: string | null; ownership: Array<{ ownerId: string; sharePercent: number }> };
-type CaseRow = { id: string; party_a: string; party_b: string; contract_id: string | null; status: string; filed_at: string };
+type CaseRow = { id: string; party_a: string; party_b: string; contract_id: string | null; disputed_property_ids: string[]; status: string; filed_at: string };
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-600';
 const buttonClass = 'rounded-xl bg-[#0B6E69] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50';
 export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props) {
@@ -27,10 +27,12 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [propertyTitle, setPropertyTitle] = useState('');
   const [propertyRegion, setPropertyRegion] = useState(gameState.currentRegion);
   const [contractForProperty, setContractForProperty] = useState('');
+  const [creatorShare, setCreatorShare] = useState('50');
   const [casePartnerId, setCasePartnerId] = useState('');
   const [caseContractId, setCaseContractId] = useState('');
   const [claimText, setClaimText] = useState('');
   const [selectedCase, setSelectedCase] = useState('');
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
   const [tab, setTab] = useState<'account' | 'property' | 'court'>('account');
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
     const [contractRows, propertyRows, caseRows] = await Promise.all([
       gameRest('prenuptial_contracts?select=id,party_a,party_b,terms,status,signatures,created_at&order=created_at.desc', active),
       gameRest('player_properties?select=id,title,region_id,contract_id,ownership&order=created_at.desc', active),
-      gameRest('divorce_cases?select=id,party_a,party_b,contract_id,status,filed_at&order=filed_at.desc', active),
+      gameRest('divorce_cases?select=id,party_a,party_b,contract_id,disputed_property_ids,status,filed_at&order=filed_at.desc', active),
     ]);
     setContracts(contractRows || []);
     setProperties(propertyRows || []);
@@ -113,19 +115,30 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
     const active = await getValidSession();
     if (!active) throw new Error('Inicia sesión primero.');
     if (propertyTitle.trim().length < 3) throw new Error('Escribe un nombre de propiedad de al menos 3 caracteres.');
-    await gameRest('player_properties', active, {
-      method: 'POST', headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ property_key: `home_${Date.now()}`, title: propertyTitle.trim(), region_id: propertyRegion, created_by: active.user.id, contract_id: contractForProperty || null, ownership: [{ ownerId: active.user.id, sharePercent: 100 }] }),
-    });
-    setPropertyTitle(''); await loadRecords(active); setMessage('Propiedad registrada a tu nombre.');
+    if (contractForProperty) {
+      const share = Number(creatorShare);
+      if (!Number.isFinite(share) || share < 0 || share > 100) throw new Error('Tu participación debe estar entre 0 y 100%.');
+      await gameRest('rpc/register_prenuptial_property', active, {
+        method: 'POST',
+        body: JSON.stringify({ property_title: propertyTitle.trim(), property_region: propertyRegion.trim(), prenup_id: contractForProperty, creator_share: share }),
+      });
+      setMessage('Propiedad registrada con las participaciones pactadas en el contrato.');
+    } else {
+      await gameRest('player_properties', active, {
+        method: 'POST', headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ property_key: `home_${Date.now()}`, title: propertyTitle.trim(), region_id: propertyRegion, created_by: active.user.id, contract_id: null, ownership: [{ ownerId: active.user.id, sharePercent: 100 }] }),
+      });
+      setMessage('Propiedad registrada a tu nombre.');
+    }
+    setPropertyTitle(''); await loadRecords(active);
   });
   const fileCase = () => withBusy(async () => {
     const active = await getValidSession();
     if (!active) throw new Error('Inicia sesión primero.');
     const other = casePartnerId.trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(other)) throw new Error('Introduce el UUID de la otra parte.');
-    const created = await gameRest('rpc/file_divorce_case', active, { method: 'POST', body: JSON.stringify({ other_party_id: other, prenup_id: caseContractId || null }) });
-    await loadRecords(active); setSelectedCase(created); setMessage('Disputa presentada. El caso queda abierto para revisión; no se modifica ninguna propiedad automáticamente.');
+    const created = await gameRest('rpc/file_divorce_case', active, { method: 'POST', body: JSON.stringify({ other_party_id: other, prenup_id: caseContractId || null, property_ids: selectedPropertyIds }) });
+    await loadRecords(active); setSelectedCase(created); setMessage('Disputa presentada. El expediente conserva las participaciones actuales; ninguna parte puede retirar unilateralmente la propiedad.');
   });
   const submitClaim = () => withBusy(async () => {
     const active = await getValidSession();
@@ -154,7 +167,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
           <div className="space-y-3">
             {!session ? <p className="text-sm text-slate-600">Inicia sesión para gestionar contratos y propiedades entre jugadores.</p> : <>
               <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><FileSignature size={16}/>Contrato prenupcial</h3><p className="mb-2 text-xs text-slate-500">El contrato solo se activa cuando ambas personas lo firman. Usa el UUID del otro jugador.</p><input className={fieldClass} placeholder="UUID de la otra persona" value={partnerId} onChange={e=>setPartnerId(e.target.value)}/><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={createContract}>Crear borrador</button></div>
-              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 text-sm font-bold text-slate-800">Registrar propiedad</h3><input className={fieldClass} placeholder="Nombre de la casa o propiedad" value={propertyTitle} onChange={e=>setPropertyTitle(e.target.value)}/><input className={`${fieldClass} mt-2`} placeholder="Región (ej. bangkok_sukhumvit)" value={propertyRegion} onChange={e=>setPropertyRegion(e.target.value)}/><select className={`${fieldClass} mt-2`} value={contractForProperty} onChange={e=>setContractForProperty(e.target.value)}><option value="">Sin contrato vinculado</option>{contracts.filter(c=>c.status==='active').map(c=><option key={c.id} value={c.id}>Contrato {c.id.slice(0,8)}</option>)}</select><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={registerProperty}>Registrar a mi nombre</button></div>
+              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 text-sm font-bold text-slate-800">Registrar propiedad</h3><input className={fieldClass} placeholder="Nombre de la casa o propiedad" value={propertyTitle} onChange={e=>setPropertyTitle(e.target.value)}/><input className={`${fieldClass} mt-2`} placeholder="Región (ej. bangkok_sukhumvit)" value={propertyRegion} onChange={e=>setPropertyRegion(e.target.value)}/><select className={`${fieldClass} mt-2`} value={contractForProperty} onChange={e=>setContractForProperty(e.target.value)}><option value="">Propiedad individual (100% mía)</option>{contracts.filter(c=>c.status==='active').map(c=><option key={c.id} value={c.id}>Copropiedad · contrato {c.id.slice(0,8)}</option>)}</select>{contractForProperty && <label className="mt-2 block text-xs text-slate-600">Tu participación (%)<input className={`${fieldClass} mt-1`} type="number" min="0" max="100" value={creatorShare} onChange={e=>setCreatorShare(e.target.value)}/><span className="mt-1 block">La otra parte recibirá {100-(Number(creatorShare)||0)}%.</span></label>}<button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={registerProperty}>Registrar propiedad</button></div>
               <div className="space-y-2"><h3 className="text-sm font-bold text-slate-800">Mis contratos</h3>{contracts.length===0&&<p className="text-xs text-slate-500">Todavía no hay contratos visibles para esta cuenta.</p>}{contracts.map(c=><div key={c.id} className="rounded-xl border border-slate-200 bg-white p-3 text-xs"><div className="flex justify-between gap-2"><b>{c.status==='active'?'Activo':c.status==='draft'?'Borrador':c.status}</b><span className="font-mono text-slate-400">{c.id.slice(0,8)}</span></div><p className="my-1 text-slate-500">Firmas: {c.signatures.length}/2 · Parte contraria: {c.party_a===session.user.id?c.party_b:c.party_a}</p>{c.status!=='active'&&<button className={`${buttonClass} mt-1`} disabled={busy} onClick={()=>signContract(c.id)}>Firmar contrato</button>}</div>)}</div>
               <div className="space-y-2"><h3 className="text-sm font-bold text-slate-800">Propiedades registradas</h3>{properties.map(p=><div key={p.id} className="rounded-xl border border-slate-200 bg-white p-3 text-xs"><b>{p.title}</b><p className="text-slate-500">{p.region_id} · {p.ownership?.map(o=>`${o.sharePercent}%`).join(' / ')}</p></div>)}</div>
             </>}
@@ -163,7 +176,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
         {tab === 'court' && (
           <div className="space-y-3">
             {!session ? <p className="text-sm text-slate-600">Inicia sesión para presentar una disputa de propiedad.</p> : <>
-              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Gavel size={16}/>Presentar disputa</h3><p className="mb-2 text-xs text-slate-500">El juzgado registra el desacuerdo y conserva la propiedad bloqueada. Esta versión no emite una sentencia automática.</p><input className={fieldClass} placeholder="UUID de la otra parte" value={casePartnerId} onChange={e=>setCasePartnerId(e.target.value)}/><select className={`${fieldClass} mt-2`} value={caseContractId} onChange={e=>setCaseContractId(e.target.value)}><option value="">Sin contrato</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.id.slice(0,8)} · {c.status}</option>)}</select><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={fileCase}>Abrir expediente</button></div>
+              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Gavel size={16}/>Presentar disputa</h3><p className="mb-2 text-xs text-slate-500">El juzgado registra el desacuerdo y conserva la propiedad bloqueada. El expediente registra reclamaciones y conserva las participaciones existentes. La sentencia requiere revisión judicial del sistema.</p><input className={fieldClass} placeholder="UUID de la otra parte" value={casePartnerId} onChange={e=>setCasePartnerId(e.target.value)}/><select className={`${fieldClass} mt-2`} value={caseContractId} onChange={e=>setCaseContractId(e.target.value)}><option value="">Sin contrato</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.id.slice(0,8)} · {c.status}</option>)}</select><label className="mt-2 block text-xs font-semibold text-slate-600">Propiedades compartidas en disputa (opcional)<select multiple className={`${fieldClass} mt-1 min-h-20`} value={selectedPropertyIds} onChange={e=>setSelectedPropertyIds(Array.from(e.target.selectedOptions).map(o=>o.value))}>{properties.filter(p=>p.ownership?.length>1).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={fileCase}>Abrir expediente</button></div>
               <div className="space-y-2"><h3 className="text-sm font-bold text-slate-800">Expedientes</h3>{cases.map(c=><button key={c.id} onClick={()=>setSelectedCase(c.id)} className={`w-full rounded-xl border p-3 text-left text-xs ${selectedCase===c.id?'border-teal-500 bg-teal-50':'border-slate-200 bg-white'}`}><b>{c.status==='filed'?'Presentado':c.status}</b><p className="break-all text-slate-500">{c.id}</p></button>)}</div>
               <textarea className={fieldClass} rows={3} placeholder="Escribe tu reclamación para el expediente…" value={claimText} onChange={e=>setClaimText(e.target.value)}/><button className={buttonClass} disabled={busy||!selectedCase} onClick={submitClaim}>Añadir reclamación</button>
             </>}
