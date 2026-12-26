@@ -75,12 +75,36 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
     }
   });
   root.userData.animationClips = gltf.animations;
+
+  // These two source GLBs store vertex positions in metres but export the
+  // Armature node with an extra 0.01 scale. Compensate that unit mismatch
+  // before measuring the skinned mesh; otherwise the world can receive a
+  // character roughly 100x too small depending on when bounds are evaluated.
+  const armature = root.children.find((child) =>
+    child.name.toLowerCase().includes('armature')
+  );
+  const armatureScale = armature?.scale;
+  const unitCorrection = armatureScale
+    ? 1 / Math.max(0.0001, Math.min(
+        Math.abs(armatureScale.x),
+        Math.abs(armatureScale.y),
+        Math.abs(armatureScale.z)
+      ))
+    : 1;
+  root.scale.setScalar(unitCorrection);
+  root.updateMatrixWorld(true);
+
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
-  const scale = size.y > 0 ? 1.82 / size.y : 1;
-  root.scale.setScalar(scale);
-  root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+  const fitScale = size.y > 0.001 ? 1.82 / size.y : 1;
+  root.scale.multiplyScalar(fitScale);
+  root.position.set(
+    -center.x * fitScale,
+    -bounds.min.y * fitScale,
+    -center.z * fitScale
+  );
+  root.updateMatrixWorld(true);
   return root;
 }
 
