@@ -4,7 +4,7 @@ create or replace function public.register_prenuptial_property(
 )
 returns uuid language plpgsql security definer set search_path = public
 as $$
-declare agreement public.prenuptial_contracts; new_property_id uuid; other_id uuid; ownership_data jsonb;
+declare agreement public.prenuptial_contracts; new_property_id uuid; other_id uuid; ownership_data jsonb; expected_share numeric;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if length(trim(property_title)) < 3 or length(property_title) > 100 then raise exception 'Property title must contain 3 to 100 characters'; end if;
@@ -13,6 +13,8 @@ begin
   where id = prenup_id and status = 'active' and auth.uid() in (party_a, party_b);
   if agreement.id is null then raise exception 'An active contract between the player and partner is required'; end if;
   other_id := case when agreement.party_a = auth.uid() then agreement.party_b else agreement.party_a end;
+  expected_share := case when agreement.party_a = auth.uid() then coalesce((agreement.terms->>'property_share_party_a')::numeric, 50) else coalesce((agreement.terms->>'property_share_party_b')::numeric, 50) end;
+  if creator_share <> expected_share then raise exception 'The registered ownership must match the signed prenup terms'; end if;
   ownership_data := jsonb_build_array(
     jsonb_build_object('ownerId', auth.uid()::text, 'sharePercent', creator_share),
     jsonb_build_object('ownerId', other_id::text, 'sharePercent', 100 - creator_share)
@@ -79,7 +81,7 @@ begin
   if case_row.status not in ('filed','negotiation') then raise exception 'Case is not awaiting review'; end if;
   select count(distinct actor_id) into claimant_count
   from public.divorce_case_events
-  where case_id = request_divorce_review.case_id
+  where case_id = $1
     and event_type = 'claim_submitted'
     and actor_id in (case_row.party_a, case_row.party_b);
   if claimant_count < 2 then raise exception 'Both parties must submit a claim before review'; end if;
