@@ -268,7 +268,7 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
           className={`nav-pill-glass flex ${dockPosition === "bottom" ? "h-[48px] flex-row items-center gap-1 px-2" : "min-h-[168px] w-[52px] flex-col items-center gap-1.5 px-1.5 py-2"} rounded-full`}
         >
           {/* Orientation is a local preference and works offline. */}
-          {dockOrientation === 'vertical' && <span className="text-[8px] font-bold text-slate-500 [writing-mode:vertical-rl]">MENÚ</span>}
+          {dockPosition === 'left' && <span className="text-[8px] font-bold text-slate-500 [writing-mode:vertical-rl]">MENÚ</span>}
 
           {/* Real online / offline status */}
           <div className={`flex items-center gap-2 rounded-full bg-white/55 ${dockPosition === "bottom" ? "px-3 py-1.5" : "h-9 w-9 justify-center"} text-xs font-semibold text-slate-800 whitespace-nowrap`}>
