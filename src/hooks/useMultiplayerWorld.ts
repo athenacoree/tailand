@@ -46,7 +46,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       connection.close();
       if (connectionRef.current === connection) connectionRef.current = null;
     };
-  }, [worldKey, session?.user.id, playerName, appearance]);
+  }, [worldKey, session?.user.id, session?.access_token, playerName, appearance]);
 
   const publishPosition = useCallback((x: number, z: number, rotation: number) => {
     connectionRef.current?.publishPosition(x, z, rotation);
