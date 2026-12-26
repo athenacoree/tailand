@@ -71,6 +71,9 @@ export interface ArticulatedCharacter {
   realisticRoot?: THREE.Group;
   realisticMixer?: THREE.AnimationMixer;
   realisticWalkAction?: THREE.AnimationAction;
+  realisticRunAction?: THREE.AnimationAction;
+  realisticActiveAction?: THREE.AnimationAction;
+  realisticActionMode?: 'idle' | 'walk' | 'run';
 }
 
 const THIGH_LEN = 0.39;
@@ -930,13 +933,16 @@ export function buildCompositeCharacter(
   if (realisticRoot) {
     bodyGroup.visible = false;
     realisticRoot.position.y += 0.045;
+    realisticRoot.userData.idleBaseY = realisticRoot.position.y;
     group.add(realisticRoot);
     character.realisticRoot = realisticRoot;
     const mixer = new THREE.AnimationMixer(realisticRoot);
     character.realisticMixer = mixer;
     const clips = realisticRoot.userData.animationClips as THREE.AnimationClip[] | undefined;
     const walkClip = clips?.find((clip) => /walk/i.test(clip.name));
-    if (walkClip) character.realisticWalkAction = mixer.clipAction(walkClip);
+    const runClip = clips?.find((clip) => /run/i.test(clip.name));
+    if (walkClip) character.realisticWalkAction = mixer.clipAction(walkClip).setLoop(THREE.LoopRepeat, Infinity);
+    if (runClip) character.realisticRunAction = mixer.clipAction(runClip).setLoop(THREE.LoopRepeat, Infinity);
   }
   syncCharacterAppearance(character, appearance);
   return character;
@@ -1223,6 +1229,27 @@ export function animateSelfiePose(
   applyHandPose(char, handPose, elapsed, delta, 'left');
 }
 
+function transitionRealisticLocomotion(char: ArticulatedCharacter, mode: 'idle' | 'walk' | 'run', speed = 1.6) {
+  const next = mode === 'run' ? (char.realisticRunAction ?? char.realisticWalkAction) : char.realisticWalkAction;
+  if (mode === 'idle') {
+    if (char.realisticActionMode !== 'idle') char.realisticActiveAction?.fadeOut(0.24);
+    char.realisticActiveAction = undefined;
+    char.realisticActionMode = 'idle';
+    return;
+  }
+  if (!next) return;
+  if (char.realisticActionMode !== mode || char.realisticActiveAction !== next) {
+    const previous = char.realisticActiveAction;
+    next.reset().setEffectiveWeight(1).fadeIn(0.24).play();
+    if (previous && previous !== next) previous.crossFadeTo(next, 0.24, true);
+    char.realisticActiveAction = next;
+    char.realisticActionMode = mode;
+  }
+  next.timeScale = mode === 'run'
+    ? THREE.MathUtils.clamp(speed / 3.8, 0.82, 1.35)
+    : THREE.MathUtils.clamp(speed / 1.65, 0.78, 1.22);
+}
+
 /** Smooth grounded biomechanical walk cycle — feet NEVER sink into the floor & zero jerky snaps */
 export function animateCharacterWalk(
   char: ArticulatedCharacter,
@@ -1234,7 +1261,12 @@ export function animateCharacterWalk(
   const cadence = THREE.MathUtils.clamp(speed * 2.45, 3.4, 9.6);
   char.gaitPhase += delta * cadence;
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 9, delta);
-  if (char.realisticWalkAction && !char.realisticWalkAction.isRunning()) char.realisticWalkAction.reset().fadeIn(0.18).play();
+  transitionRealisticLocomotion(char, speed >= 3.75 ? 'run' : 'walk', speed);
+  if (char.realisticRoot) {
+    const baseY = Number(char.realisticRoot.userData.idleBaseY ?? 0.045);
+    char.realisticRoot.position.y = baseY + Math.abs(Math.sin(char.gaitPhase * 2)) * (runFactor ? 0.012 : 0.005);
+    char.realisticRoot.rotation.z = Math.sin(char.gaitPhase) * 0.009;
+  }
   if (char.realisticMixer) char.realisticMixer.update(delta);
 
   const w = char.gaitWeight;
@@ -1296,7 +1328,12 @@ export function animateCharacterIdle(
   handPose: HandPoseId = 'none'
 ) {
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 0, 7, delta);
-  char.realisticWalkAction?.fadeOut(0.18);
+  transitionRealisticLocomotion(char, 'idle');
+  if (char.realisticRoot) {
+    const baseY = Number(char.realisticRoot.userData.idleBaseY ?? 0.045);
+    char.realisticRoot.position.y = baseY + Math.sin(elapsed * 2.1) * 0.006;
+    char.realisticRoot.rotation.z = THREE.MathUtils.damp(char.realisticRoot.rotation.z, Math.sin(elapsed * 1.1) * 0.006, 3.5, delta);
+  }
   if (char.realisticMixer) char.realisticMixer.update(delta);
   const restHipY = GROUND_PAD + HIP_OFFSET_Y + THIGH_LEN + SHIN_LEN + SOLE_OFFSET;
 
