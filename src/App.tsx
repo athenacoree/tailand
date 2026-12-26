@@ -174,11 +174,11 @@ export default function App() {
     tab: 'thailand',
   });
 
-  // Shared city channels are active only outdoors; every player keeps a private home/save.
-  const multiplayerWorldKey = activeScene === 'city' || activeScene === 'regional'
-    ? `city:${activeCityId}`
-    : null;
-  const multiplayer = useMultiplayerWorld(multiplayerWorldKey, state.profile.name, state.appearance);
+  // Stay connected to the city community even inside a private home; hide city avatars indoors.
+  const multiplayerWorldKey = 'city:' + activeCityId;
+  const visibleInCity = activeScene === 'city' || activeScene === 'regional';
+  const multiplayer = useMultiplayerWorld(multiplayerWorldKey, state.profile.name, state.appearance, visibleInCity);
+  const visibleCityPlayers = multiplayer.players.filter(player => player.visibleInCity !== false);
   const openMiniMap = (tab: 'thailand' | 'bangkok' = 'thailand') =>
     setMiniMapState({ open: true, tab: tab === 'bangkok' ? 'city' : 'thailand' });
 
@@ -420,7 +420,7 @@ export default function App() {
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
       <MultiplayerPanel
-        open={multiplayerOpen}
+        open={multiplayerOpen || !!multiplayer.incomingCall || multiplayer.callState !== 'idle'}
         onClose={() => setMultiplayerOpen(false)}
         authenticated={!!multiplayer.session}
         currentUserId={multiplayer.session?.user.id}
@@ -465,7 +465,7 @@ export default function App() {
               policeDispatchId={policeDispatchId}
               policeDismissId={policeDismissId}
               onOpenMiniMap={openMiniMap}
-              remotePlayers={multiplayer.players}
+              remotePlayers={visibleCityPlayers}
               onPlayerPosition={multiplayer.publishPosition}
             />
           </Suspense>
