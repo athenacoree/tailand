@@ -126,6 +126,7 @@ export default function App() {
     completeAccountSetup,
     exportSave,
     importSave,
+    updateDockPrefs,
   } = useGameStore();
 
   // Always spawn inside the user's home on initial world load!
@@ -920,6 +921,8 @@ export default function App() {
         notifications={notifications}
         unreadCount={unreadCount}
         onMarkNotificationsRead={() => setLastSeenLogCount(state.logs.length)}
+        dockPosition={state.dockPrefs.position === 'left' || state.dockPrefs.position === 'right' ? 'left' : 'bottom'}
+        onChangeDockPosition={(position) => updateDockPrefs({ position })}
       />
 
       {state.pendingEvent && (
