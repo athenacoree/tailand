@@ -539,7 +539,7 @@ export const SocialChatPanel: React.FC<{
 
       {/* Launch the real external app; in-game demo threads remain separate from external accounts. */}
       <div className="flex items-center justify-between gap-2">
-        {platform === 'whatsapp' && <span className="min-w-0 text-[9px] leading-snug text-slate-500">Los chats de esta pantalla son del juego. Usa WhatsApp para compartir la invitación fuera del juego.</span>}
+        <span className="min-w-0 text-[9px] leading-snug text-slate-500">Chats de ambientación. Para hablar con jugadores reales usa Jugadores en el teléfono; este botón abre la aplicación externa.</span>
         <a href={externalAppUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full px-2.5 py-1.5 text-[9.5px] font-bold text-white" style={{ backgroundColor: brandColor }}>{externalAppLabel}</a>
       </div>
 
