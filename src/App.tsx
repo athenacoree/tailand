@@ -23,7 +23,8 @@ import {
   ThailandClockInfo,
 } from './services/thaiWeather';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
-import { prepareGameAvatars, subscribeAvatarPreparation, getAvatarPreparationProgress, AvatarPreparationProgress } from './three/realisticAvatarLoader';
+import { prepareGameAvatars, subscribeAvatarPreparation, getAvatarPreparationProgress } from './three/realisticAvatarLoader';
+import type { AvatarPreparationProgress } from './three/realisticAvatarLoader';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const CityScene3D = lazy(() =>
