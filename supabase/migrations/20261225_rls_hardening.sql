@@ -60,3 +60,42 @@ end;
 $$;
 revoke all on function public.submit_divorce_claim(uuid, text) from public;
 grant execute on function public.submit_divorce_claim(uuid, text) to authenticated;
+
+
+-- Prevent forged relationship acceptance and forged court outcomes.
+drop policy if exists "Participants update relationships" on public.social_relationships;
+drop policy if exists "Players create relationship requests" on public.social_relationships;
+create policy "Players create pending relationship requests" on public.social_relationships
+for insert to authenticated
+with check (auth.uid() = requester_id and status = 'pending' and relationship_type in ('friend','partner'));
+
+create or replace function public.accept_relationship_request(relationship_id uuid)
+returns public.social_relationships
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare result public.social_relationships;
+begin
+  update public.social_relationships
+  set status = 'accepted'
+  where id = relationship_id
+    and target_id = auth.uid()
+    and status = 'pending'
+  returning * into result;
+  if result.id is null then
+    raise exception 'Request not found or player is not the recipient';
+  end if;
+  return result;
+end;
+$$;
+revoke all on function public.accept_relationship_request(uuid) from public;
+grant execute on function public.accept_relationship_request(uuid) to authenticated;
+
+drop policy if exists "A party may file divorce" on public.divorce_cases;
+create policy "A party may file divorce" on public.divorce_cases
+for insert to authenticated
+with check (
+  auth.uid() = party_a and status = 'filed'
+  and ruling is null and resolved_at is null and claims = '{}'::jsonb
+);
