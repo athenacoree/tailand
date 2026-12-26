@@ -418,15 +418,7 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
-      <button type="button" onClick={() => setOnlinePanelOpen(true)} className="fixed right-3 top-3 z-[60] flex h-10 items-center gap-2 rounded-full border border-white/70 bg-white/85 px-3 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir cuenta y vida compartida">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-teal-800">☁</span>
-        <span>Cuenta</span>
-      </button>
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
-      <button type="button" onClick={() => setMultiplayerOpen(true)} className="fixed right-3 top-[98px] z-[60] flex h-9 items-center gap-2 rounded-full border border-white/70 bg-white/90 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir mundo compartido">
-        <span className={multiplayer.status === 'connected' ? 'h-2 w-2 rounded-full bg-emerald-500' : 'h-2 w-2 rounded-full bg-slate-400'} />
-        <span>Online · {multiplayer.players.length + (multiplayer.session ? 1 : 0)}</span>
-      </button>
       <MultiplayerPanel
         open={multiplayerOpen}
         onClose={() => setMultiplayerOpen(false)}
@@ -708,24 +700,6 @@ export default function App() {
 
       <OfflineToast />
 
-      {/* Compact life-needs HUD; no world geometry is added. */}
-      <div className="fixed left-3 top-[76px] z-20 w-[min(208px,48vw)] rounded-2xl border border-white/60 bg-white/78 p-3 shadow-lg backdrop-blur-xl">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-bold tracking-wide text-slate-800">ESTADO DE VIDA</span>
-          <span className="text-[9px] text-slate-500">Día {state.day}</span>
-        </div>
-        {([['Hambre', state.needs.hunger], ['Sueño', state.needs.sleep], ['Fatiga', state.needs.fatigue], ['Desgaste mental', 100 - state.needs.motivation]] as const).map(([label, value]) => (
-          <div key={label} className="mb-1.5">
-            <div className="mb-0.5 flex justify-between text-[9px] font-medium text-slate-600"><span>{label}</span><span>{Math.round(value)}%</span></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#0B6E69] transition-all" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div>
-          </div>
-        ))}
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <button type="button" onClick={restAtHome} className="rounded-lg bg-[#0B6E69] px-2 py-1.5 text-[10px] font-semibold text-white">Descansar</button>
-          <button type="button" onClick={sleepAtHome} className="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-semibold text-white">Siesta</button>
-        </div>
-      </div>
-
       {/* Transient feedback notice */}
       {notice && (
         <div
@@ -960,6 +934,14 @@ export default function App() {
         onMarkNotificationsRead={() => setLastSeenLogCount(state.logs.length)}
         dockPosition={state.dockPrefs.position === 'left' || state.dockPrefs.position === 'right' ? 'left' : 'bottom'}
         onChangeDockPosition={(position) => updateDockPrefs({ position })}
+        lifeNeeds={state.needs}
+        day={state.day}
+        onRest={restAtHome}
+        onSleep={sleepAtHome}
+        onOpenAccount={() => setOnlinePanelOpen(true)}
+        onOpenMultiplayer={() => setMultiplayerOpen(true)}
+        onlineCount={multiplayer.players.length + (multiplayer.session ? 1 : 0)}
+        multiplayerConnected={multiplayer.status === 'connected'}
       />
 
       {state.pendingEvent && (
