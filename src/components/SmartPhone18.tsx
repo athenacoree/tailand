@@ -55,6 +55,7 @@ import {
   ThaiNewsPanel,
 } from './PhoneAppExtras';
 import { extractYouTubeId, YOUTUBE_PLAYLIST } from './YouTubeModal';
+import type { WorldPlayer } from '../services/supabaseRealtime';
 
 type PhoneAppId =
   | 'home'
@@ -73,7 +74,8 @@ type PhoneAppId =
   | 'discord'
   | 'grab'
   | 'cctv'
-  | 'news_th';
+  | 'news_th'
+  | 'players';
 
 type CameraFilterId = 'normal' | 'warm' | 'neon' | 'vintage';
 
@@ -127,6 +129,8 @@ interface SmartPhone18Props {
   onOpenHospital: () => void;
   onEnterPark: () => void;
   onEnterHome: (kind: 'house' | 'condo', title: string) => void;
+  multiplayerPlayers?: WorldPlayer[];
+  onCallOnlinePlayer?: (player: WorldPlayer) => Promise<void>;
 }
 
 const PHONE_STORE_KEY = 'sw_iphone18_data_v1';
@@ -229,6 +233,8 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
   onOpenHospital,
   onEnterPark,
   onEnterHome,
+  multiplayerPlayers = [],
+  onCallOnlinePlayer,
 }) => {
   const [app, setApp] = useState<PhoneAppId>('home');
   const [dial, setDial] = useState('');
@@ -1049,6 +1055,7 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
                   { id: 'youtube', label: 'YouTube', bg: 'bg-red-600', icon: Play },
                   { id: 'camera', label: 'Selfie', bg: 'bg-slate-800', icon: Camera },
                   { id: 'contacts', label: 'Contactos', bg: 'bg-amber-500', icon: UserRound },
+                  { id: 'players', label: 'Jugadores', bg: 'bg-[#0B6E69]', icon: Users },
                   { id: 'wallet', label: 'PromptPay', bg: 'bg-[#0B6E69]', icon: CreditCard },
                   { id: 'map', label: 'Mapa', bg: 'bg-sky-600', icon: Compass },
                   { id: 'music', label: 'Radio', bg: 'bg-rose-500', icon: Music },
@@ -1161,6 +1168,8 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
                                         ? 'WhatsApp'
                                         : app === 'discord'
                                           ? 'Discord'
+                                          : app === 'players'
+                                            ? 'Jugadores online'
                                           : app === 'grab'
                                             ? 'GrabExpress'
                                             : app === 'cctv'
@@ -1173,6 +1182,23 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto p-3">
+                {app === 'players' && (
+                  <div className="space-y-3">
+                    <div className="rounded-2xl bg-[#0B6E69]/8 p-3">
+                      <p className="text-xs font-bold text-slate-800">Jugadores en tu mundo</p>
+                      <p className="mt-1 text-[10px] leading-5 text-slate-500">Puedes iniciar una llamada de audio con otro jugador conectado en la misma ciudad. La llamada solo comienza cuando pulsas llamar y aceptas el permiso del micrófono.</p>
+                    </div>
+                    {multiplayerPlayers.length === 0 ? (
+                      <div className="rounded-2xl bg-slate-50 p-5 text-center text-[11px] text-slate-500">No hay otros jugadores conectados en esta zona. Entra en la ciudad y abre Mundo y mensajes para conectarte.</div>
+                    ) : multiplayerPlayers.map(player => (
+                      <div key={player.userId} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm">
+                        <div className="min-w-0"><p className="truncate text-xs font-bold text-slate-800">{player.name}</p><p className="text-[9px] text-emerald-700">En línea · {player.worldKey.replace('city:', '')}</p></div>
+                        <button type="button" onClick={() => { void onCallOnlinePlayer?.(player).catch(() => {}); }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0B6E69] px-3 py-2 text-[10px] font-bold text-white"><PhoneCall className="h-3 w-3" /> Llamar</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {app === 'phone' && (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-1.5">
