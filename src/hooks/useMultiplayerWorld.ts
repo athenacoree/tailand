@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
 import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
-import { fetchDirectMessages, fetchWorldMessages, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
+import { fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
 export function useMultiplayerWorld(worldKey: string | null, playerName: string, appearance: CharacterAppearance, visibleInCity: boolean) {
@@ -136,7 +136,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     const connection = new WorldRealtimeConnection(worldKey, session, playerName, appearance, visibleInCity, {
       onPlayers: next => { if (alive) setPlayers(next); },
       onMessage: message => { if (alive) setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-60)); },
-      onDirectMessage: message => { if (alive) setDirectMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-200)); },
+      onDirectMessageNotification: messageId => { void fetchDirectMessageById(session, messageId).then(message => { if (alive && message) setDirectMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-200)); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo recibir el mensaje privado.'); }); },
       onCallSignal: signal => { if (alive) void handleCallSignal(signal); },
       onStatus: (next, detail) => { if (alive) { setStatus(next); if (detail) setError(detail); } },
     });
