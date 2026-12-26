@@ -53,7 +53,7 @@ export async function signInWithPassword(email: string, password: string) {
   return session;
 }
 export async function signUpWithPassword(email: string, password: string) {
-  const data = await authRequest('signup', { email: email.trim(), password });
+  const data = await authRequest('signup', { email: email.trim(), password, options: { emailRedirectTo: window.location.origin } });
   const session = normalizeSession(data);
   if (session) storeSession(session);
   return { session, confirmationRequired: !session };
@@ -68,7 +68,8 @@ export async function getValidSession(): Promise<GameAuthSession | null> {
     if (!refreshed) throw new Error('No se pudo renovar la sesión.');
     storeSession(refreshed);
     return refreshed;
-  } catch {
+  } catch (error) {
+    if (error instanceof TypeError) return current;
     storeSession(null);
     return null;
   }
