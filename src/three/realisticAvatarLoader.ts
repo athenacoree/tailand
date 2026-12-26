@@ -64,6 +64,7 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
       object.receiveShadow = true;
     }
   });
+  root.userData.animationClips = gltf.animations;
   const bounds = new THREE.Box3().setFromObject(root);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
