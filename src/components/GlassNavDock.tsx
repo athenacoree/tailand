@@ -14,6 +14,8 @@ import {
   Home,
   Landmark,
   MoreHorizontal,
+  MonitorHorizontal,
+  MonitorVertical,
   Shirt,
   Sparkles,
   Store,
@@ -54,6 +56,8 @@ interface GlassNavDockProps {
   notifications: DockNotification[];
   unreadCount: number;
   onMarkNotificationsRead?: () => void;
+  dockPosition: 'bottom' | 'left';
+  onChangeDockPosition: (position: 'bottom' | 'left') => void;
 }
 
 interface MenuItemDef {
@@ -89,6 +93,8 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
   notifications,
   unreadCount,
   onMarkNotificationsRead,
+  dockPosition,
+  onChangeDockPosition,
 }) => {
   const isOnline = useOnlineStatus();
   const [openPanel, setOpenPanel] = useState<'none' | 'menu' | 'notifications'>('none');
@@ -160,6 +166,18 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
               </button>
             );
           })}
+
+          <div className="anim-bubble flex items-center justify-between rounded-full px-2 py-1.5 text-[10px] font-semibold text-slate-700">
+            <span>Orientación</span>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => onChangeDockPosition('bottom')} aria-label="Barra horizontal" aria-pressed={dockPosition === 'bottom'} className={`flex h-7 items-center gap-1 rounded-full px-2 ${dockPosition === 'bottom' ? 'bg-[#0B6E69] text-white' : 'float-bubble'}`}>
+                <MonitorHorizontal className="h-3.5 w-3.5" /><span>Horizontal</span>
+              </button>
+              <button type="button" onClick={() => onChangeDockPosition('left')} aria-label="Barra vertical" aria-pressed={dockPosition === 'left'} className={`flex h-7 items-center gap-1 rounded-full px-2 ${dockPosition === 'left' ? 'bg-[#0B6E69] text-white' : 'float-bubble'}`}>
+                <MonitorVertical className="h-3.5 w-3.5" /><span>Vertical</span>
+              </button>
+            </div>
+          </div>
 
           {/* Compact pager pill to cycle through all 9 functions (always 3 bubbles visible) */}
           <div className="anim-bubble mt-0.5 flex items-center justify-end gap-1.5" style={{ animationDelay: '130ms' }}>
@@ -245,21 +263,21 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
       )}
 
       {/* Single compact translucent navigation bar (only online status, notifications, and ⋯) */}
-      <div className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 pb-safe-dock select-none">
+      <div className={dockPosition === "bottom" ? "fixed bottom-4 left-1/2 z-40 -translate-x-1/2 pb-safe-dock select-none" : "fixed left-3 top-1/2 z-40 -translate-y-1/2 select-none"}>
         <nav
           aria-label="Barra de estado y menú"
-          className="nav-pill-glass flex h-[48px] items-center gap-1 rounded-full px-2"
+          className={`nav-pill-glass flex ${dockPosition === "bottom" ? "h-[48px] flex-row items-center gap-1 px-2" : "min-h-[168px] w-[52px] flex-col items-center gap-1.5 px-1.5 py-2"} rounded-full`}
         >
           {/* Real online / offline status */}
-          <div className="flex items-center gap-2 rounded-full bg-white/55 px-3 py-1.5 text-xs font-semibold text-slate-800 whitespace-nowrap">
+          <div className={`flex items-center gap-2 rounded-full bg-white/55 ${dockPosition === "bottom" ? "px-3 py-1.5" : "h-9 w-9 justify-center"} text-xs font-semibold text-slate-800 whitespace-nowrap`}>
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
             />
-            <span>{isOnline ? 'En línea' : 'Sin conexión'}</span>
+            <span className={dockPosition === 'bottom' ? '' : 'sr-only'}>{isOnline ? 'En línea' : 'Sin conexión'}</span>
           </div>
 
-          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-900/10" />
+          <span aria-hidden="true" className={dockPosition === "bottom" ? "mx-0.5 h-5 w-px bg-slate-900/10" : "my-0.5 h-px w-5 bg-slate-900/10"} />
 
           {/* Notifications button */}
           <button
