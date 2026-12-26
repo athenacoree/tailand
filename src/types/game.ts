@@ -528,6 +528,13 @@ export interface DockPreferences {
   compactLabels: boolean;
 }
 
+export interface LifeNeeds {
+  hunger: number;
+  sleep: number;
+  fatigue: number;
+  motivation: number;
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -537,6 +544,7 @@ export interface GameState {
   baht: number;
   savingsBaht: number;
   stats: Stats;
+  needs: LifeNeeds;
   profile: CharacterProfile;
   appearance: CharacterAppearance;
   ownedOutfitIds: string[];
