@@ -18,8 +18,10 @@ export type LifeAction =
   | { type: 'exercise'; minutes: number };
 export interface NeedOutcome { needs: LifeNeeds; warnings: string[]; hospitalRequired: boolean; }
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+// hunger, sleep and fatigue are accumulated deficits (0 = rested/fed, 100 = severe).
+// energy, motivation, happiness and health are positive reserves (100 = best).
 export const INITIAL_NEEDS: LifeNeeds = {
-  hunger: 82, sleep: 86, fatigue: 12, energy: 88, motivation: 72, happiness: 70, health: 95,
+  hunger: 22, sleep: 18, fatigue: 8, energy: 88, motivation: 72, happiness: 70, health: 95,
 };
 export function applyLifeAction(current: LifeNeeds, action: LifeAction): NeedOutcome {
   const next = { ...current };
@@ -27,31 +29,31 @@ export function applyLifeAction(current: LifeNeeds, action: LifeAction): NeedOut
   switch (action.type) {
     case 'meal': {
       const gain = action.quality === 'excellent' ? 42 : action.quality === 'balanced' ? 32 : 22;
-      next.hunger += gain; next.energy += action.quality === 'excellent' ? 18 : 12;
+      next.hunger -= gain; next.energy += action.quality === 'excellent' ? 18 : 12;
       if (action.quality !== 'basic') next.health += 3;
       next.fatigue -= 2; break;
     }
     case 'sleep': {
       const hours = Math.max(0, Math.min(12, action.hours));
-      next.sleep += hours * 9; next.energy += hours * 7;
-      next.fatigue -= hours * 8; next.hunger -= hours * 2; break;
+      next.sleep -= hours * 9; next.energy += hours * 7;
+      next.fatigue -= hours * 8; next.hunger += hours * 2; break;
     }
     case 'rest': next.energy += action.minutes * 0.22; next.fatigue -= action.minutes * 0.18; break;
-    case 'work': next.energy -= action.hours * 13; next.sleep -= action.hours * 7;
-      next.fatigue += action.hours * 12; next.hunger -= action.hours * 8;
+    case 'work': next.energy -= action.hours * 13; next.sleep += action.hours * 7;
+      next.fatigue += action.hours * 12; next.hunger += action.hours * 8;
       next.motivation -= Math.max(0, action.hours - 5) * 3; break;
-    case 'study': next.energy -= action.hours * 8; next.sleep -= action.hours * 5;
-      next.fatigue += action.hours * 7; next.hunger -= action.hours * 5;
+    case 'study': next.energy -= action.hours * 8; next.sleep += action.hours * 5;
+      next.fatigue += action.hours * 7; next.hunger += action.hours * 5;
       next.motivation += action.hours <= 3 ? 2 : -4; break;
     case 'social': next.happiness += action.positive ? 10 : -8; next.motivation += action.positive ? 4 : -5; break;
     case 'exercise': next.energy -= action.minutes * 0.18; next.fatigue += action.minutes * 0.12;
       next.health += action.minutes <= 60 ? 4 : 1; next.happiness += 4; break;
   }
   (Object.keys(next) as NeedKey[]).forEach((key) => { next[key] = clamp(next[key]); });
-  if (next.hunger < 20) warnings.push('Tienes mucha hambre: busca comida pronto.');
-  if (next.sleep < 20 || next.fatigue > 82) warnings.push('Necesitas dormir y recuperarte.');
+  if (next.hunger > 75) warnings.push('Tienes mucha hambre: busca comida pronto.');
+  if (next.sleep > 75 || next.fatigue > 82) warnings.push('Necesitas dormir y recuperarte.');
   if (next.energy < 12) warnings.push('Tu energía está en un nivel crítico.');
-  if (next.hunger < 8 && next.sleep < 8) next.health = clamp(next.health - 12);
+  if (next.hunger > 92 && next.sleep > 92) next.health = clamp(next.health - 12);
   if (next.health < 25) warnings.push('Tu salud necesita atención médica.');
   return { needs: next, warnings, hospitalRequired: next.health <= 8 };
 }
