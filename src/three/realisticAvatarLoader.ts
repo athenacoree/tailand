@@ -15,10 +15,46 @@ export interface LoadedRealisticAvatar {
 }
 
 // These filenames match the rigged GLB assets committed under public/assets/avatars.
-const MODEL_URLS: Record<RealisticAvatarId, string> = {
-  male: `${import.meta.env.BASE_URL}assets/avatars/man-base-character-rigged.glb`,
-  female: `${import.meta.env.BASE_URL}assets/avatars/woman-base-character-rigged.glb`,
+const MODEL_PATHS: Record<RealisticAvatarId, string> = {
+  male: 'assets/avatars/man-base-character-rigged.glb',
+  female: 'assets/avatars/woman-base-character-rigged.glb',
 };
+const MODEL_URLS: Record<RealisticAvatarId, string> = {
+  male: `${import.meta.env.BASE_URL}${MODEL_PATHS.male}`,
+  female: `${import.meta.env.BASE_URL}${MODEL_PATHS.female}`,
+};
+type ReleaseAsset = { path: string; hash: string };
+let releaseAssetsRequest: Promise<ReleaseAsset[]> | null = null;
+async function getReleaseAssets(): Promise<ReleaseAsset[]> {
+  if (!releaseAssetsRequest) {
+    releaseAssetsRequest = (async () => {
+      try {
+        const manifestUrl = new URL(`${import.meta.env.BASE_URL}release-manifest.json`, document.baseURI);
+        const response = await fetch(manifestUrl.href, { cache: 'no-store' });
+        if (!response.ok) return [];
+        const manifest = await response.json() as { assets?: ReleaseAsset[] };
+        return Array.isArray(manifest.assets) ? manifest.assets : [];
+      } catch {
+        return [];
+      }
+    })();
+  }
+  return releaseAssetsRequest;
+}
+async function resolveVersionedModelUrl(id: RealisticAvatarId): Promise<string> {
+  const path = MODEL_PATHS[id];
+  let hash = '';
+  try { hash = localStorage.getItem(`sawasdee-avatar-hash:${path}`) ?? ''; } catch { /* storage may be disabled */ }
+  const assets = await getReleaseAssets();
+  const currentHash = assets.find((asset) => asset.path === path)?.hash;
+  if (currentHash) {
+    hash = currentHash;
+    try { localStorage.setItem(`sawasdee-avatar-hash:${path}`, currentHash); } catch { /* session cache remains usable */ }
+  }
+  const url = new URL(MODEL_URLS[id], document.baseURI);
+  if (hash) url.searchParams.set('v', hash.slice(0, 16));
+  return url.href;
+}
 
 const loader = new GLTFLoader();
 const sourceCache = new Map<RealisticAvatarId, Promise<GLTF>>();
@@ -133,13 +169,18 @@ function loadSource(id: RealisticAvatarId, onProgress?: (loadedBytes: number) =>
   const cached = sourceCache.get(id);
   if (cached) return cached;
 
-  const modelUrl = new URL(MODEL_URLS[id], document.baseURI).href;
-  const request = loader.loadAsync(modelUrl, (event) => onProgress?.(event.loaded)).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
-    // A failed request must not poison the cache; a later retry can succeed.
-    sourceCache.delete(id);
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error("No se pudo cargar " + (id === 'male' ? 'el modelo masculino' : 'el modelo femenino') + " desde " + modelUrl + ". " + detail);
-  });
+  let modelUrl = new URL(MODEL_URLS[id], document.baseURI).href;
+  const request = resolveVersionedModelUrl(id)
+    .then((versionedUrl) => {
+      modelUrl = versionedUrl;
+      return loader.loadAsync(modelUrl, (event) => onProgress?.(event.loaded));
+    })
+    .then((gltf) => { loadedSources.set(id, gltf); return gltf; })
+    .catch((error: unknown) => {
+      sourceCache.delete(id);
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error("No se pudo cargar " + (id === 'male' ? 'el modelo masculino' : 'el modelo femenino') + " desde " + modelUrl + ". " + detail);
+    });
   sourceCache.set(id, request);
   return request;
 }

@@ -62,7 +62,7 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               // Download and cache only the selected avatar, not both models at install.
-              urlPattern: /avatars.*glb$/i,
+              urlPattern: /avatars.*glb/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'sawasdee-avatar-models-v1',
