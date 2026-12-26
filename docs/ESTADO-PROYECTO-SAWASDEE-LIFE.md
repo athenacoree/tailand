@@ -45,3 +45,24 @@ El cargador anterior buscaba `/assets/avatars/male.glb` y `/assets/avatars/femal
 
 ## Estado al generar este informe
 La corrección de rutas y este documento están preparados en la rama indicada. La validación automática y la integración completa en el mundo quedan pendientes de los resultados del CI y de los siguientes cambios.
+
+
+## Actualización: entrada sin editor ni cuenta obligatoria
+
+- Se quitó del arranque la pantalla obligatoria `WelcomeCreatorScreen`, que combinaba bienvenida, editor de avatar y formulario de cuenta.
+- El juego debe abrir directamente con el perfil y apariencia iniciales guardados localmente.
+- Se modificó el hook multijugador para reutilizar una sesión existente o crear automáticamente una sesión anónima de invitado.
+- El jugador no necesita introducir correo ni contraseña para obtener identidad de jugador online.
+- El registro permanente queda como opción separada para quien quiera respaldar su partida o usar funciones ligadas a una cuenta.
+
+### Requisito externo para que funcione el modo invitado
+
+En el proyecto Supabase debe estar habilitado **Authentication → Sign In / Providers → Anonymous Sign-Ins**. Si está desactivado, Supabase rechazará la sesión de invitado y el multijugador no podrá conectarse. Además, las políticas RLS de las tablas usadas por presencia/chat deben permitir las operaciones necesarias a usuarios anónimos autenticados (`authenticated` con identidad anónima), sin abrir datos privados.
+
+### Pendiente de validar
+- Ejecutar lint, TypeScript y build.
+- Probar primera visita en navegador limpio: debe abrir directamente el mundo.
+- Probar que dos visitantes sin cuenta aparecen mutuamente en el mundo.
+- Probar chat y llamadas entre invitados; llamadas requieren HTTPS y permisos de micrófono.
+- Confirmar configuración de Anonymous Sign-Ins y políticas RLS en Supabase.
+- Verificar que el editor de avatar siga disponible desde dentro del juego si existe una entrada independiente; no debe mostrarse como requisito de entrada.
