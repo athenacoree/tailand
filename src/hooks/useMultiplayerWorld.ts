@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
-import { getValidSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
+import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
 import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
@@ -108,15 +108,9 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     const refresh = () => getValidSession().then(async value => {
       if (!alive) return;
       if (value) { setSession(value); return; }
-      try {
-        const guest = await signInAnonymously();
-        if (alive) setSession(guest);
-      } catch (cause) {
-        if (alive) {
-          setSession(null);
-          setError(cause instanceof Error ? cause.message : 'No se pudo iniciar como invitado.');
-        }
-      }
+      // Multiplayer now requires a permanent email/password account.
+      // Never create anonymous identities in the background.
+      if (alive) setSession(null);
     }).catch(cause => { if (alive) { setSession(null); setError(cause instanceof Error ? cause.message : 'No se pudo iniciar como invitado.'); } });
     refresh();
     const onAuth = () => refresh();
