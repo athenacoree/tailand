@@ -17,8 +17,8 @@ export interface LoadedRealisticAvatar {
 // Keep the parsed source in memory so multiple players of the same model do not
 // trigger duplicate network requests. Each player receives an independent rig.
 const MODEL_URLS: Record<RealisticAvatarId, string> = {
-  male: 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb',
-  female: 'https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb',
+  male: '/assets/avatars/male.glb',
+  female: '/assets/avatars/female.glb',
 };
 
 const loader = new GLTFLoader();
