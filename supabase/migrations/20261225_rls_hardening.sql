@@ -1,0 +1,62 @@
+-- Tighten collaborative ownership: participants cannot self-award signatures or rewrite court rulings.
+drop policy if exists "Contract parties update" on public.prenuptial_contracts;
+drop policy if exists "Creator and owners update property" on public.player_properties;
+drop policy if exists "Divorce parties may submit claims" on public.divorce_cases;
+
+create policy "Only creator may update property metadata" on public.player_properties
+for update to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid());
+
+create or replace function public.sign_prenuptial_contract(contract_id uuid)
+returns public.prenuptial_contracts
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result public.prenuptial_contracts;
+begin
+  update public.prenuptial_contracts
+  set signatures = case
+      when auth.uid() = any(signatures) then signatures
+      else array_append(signatures, auth.uid())
+    end,
+    status = case
+      when auth.uid() = party_a or auth.uid() = party_b then
+        case when (
+          (party_a = any(case when auth.uid() = party_a then array_append(signatures, auth.uid()) else signatures end))
+          and
+          (party_b = any(case when auth.uid() = party_b then array_append(signatures, auth.uid()) else signatures end))
+        ) then 'active' else 'pending' end
+      else status
+    end
+  where id = contract_id and auth.uid() in (party_a, party_b)
+  returning * into result;
+  if result.id is null then raise exception 'Contract not found or player is not a party'; end if;
+  return result;
+end;
+$$;
+revoke all on function public.sign_prenuptial_contract(uuid) from public;
+grant execute on function public.sign_prenuptial_contract(uuid) to authenticated;
+
+create or replace function public.submit_divorce_claim(case_id uuid, claim_text text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare event_id uuid;
+begin
+  if length(trim(claim_text)) < 3 or length(claim_text) > 2000 then
+    raise exception 'Claim text must contain 3 to 2000 characters';
+  end if;
+  insert into public.divorce_case_events(case_id, actor_id, event_type, details)
+  select c.id, auth.uid(), 'claim_submitted', jsonb_build_object('text', trim(claim_text))
+  from public.divorce_cases c
+  where c.id = case_id and auth.uid() in (c.party_a, c.party_b)
+  returning id into event_id;
+  if event_id is null then raise exception 'Case not found or player is not a party'; end if;
+  return event_id;
+end;
+$$;
+revoke all on function public.submit_divorce_claim(uuid, text) from public;
+grant execute on function public.submit_divorce_claim(uuid, text) to authenticated;
