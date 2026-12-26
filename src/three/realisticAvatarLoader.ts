@@ -82,10 +82,12 @@ function loadSource(id: RealisticAvatarId, onProgress?: (loadedBytes: number) =>
   const cached = sourceCache.get(id);
   if (cached) return cached;
 
-  const request = loader.loadAsync(MODEL_URLS[id], (event) => onProgress?.(event.loaded)).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
+  const modelUrl = new URL(MODEL_URLS[id], document.baseURI).href;
+  const request = loader.loadAsync(modelUrl, (event) => onProgress?.(event.loaded)).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
     // A failed request must not poison the cache; a later retry can succeed.
     sourceCache.delete(id);
-    throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error("No se pudo cargar " + (id === 'male' ? 'el modelo masculino' : 'el modelo femenino') + " desde " + modelUrl + ". " + detail);
   });
   sourceCache.set(id, request);
   return request;
