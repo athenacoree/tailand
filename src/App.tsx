@@ -431,6 +431,7 @@ export default function App() {
       : null;
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6">
+        <PWAUpdateNotice />
         <div className="w-full max-w-sm rounded-[28px] bg-white p-6 text-center shadow-2xl">
           <div className="mx-auto mb-4 h-14 w-14 animate-pulse rounded-2xl bg-[#0B6E69] flex items-center justify-center text-2xl text-white">S</div>
           <h1 className="text-xl font-black text-slate-900">Preparando Sawasdee Life</h1>
@@ -445,7 +446,7 @@ export default function App() {
     );
   }
   if (avatarLoadError) {
-    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-600">El juego no pudo descargar uno de los archivos 3D. Este es el error técnico:</p><pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-[11px] text-slate-700">{avatarLoadError}</pre><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(null); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch((error: unknown) => setAvatarLoadError(error instanceof Error ? error.message : String(error))); }}>Reintentar</button></div></div>;
+    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><PWAUpdateNotice /><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-600">El juego no pudo descargar uno de los archivos 3D. Este es el error técnico:</p><pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-[11px] text-slate-700">{avatarLoadError}</pre><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(null); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch((error: unknown) => setAvatarLoadError(error instanceof Error ? error.message : String(error))); }}>Reintentar</button></div></div>;
   }
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
