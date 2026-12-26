@@ -14,7 +14,6 @@ import {
   Home,
   Landmark,
   MessageCircle,
-  HeartPulse,
   Cloud,
   MoreHorizontal,
   MoreVertical,
