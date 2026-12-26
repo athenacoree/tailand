@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
+import { ResourceDownloadPanel } from './components/ResourceDownloadPanel';
 import { DockMenuAction, DockNotification, GlassNavDock } from './components/GlassNavDock';
 import { HeaderBar } from './components/HeaderBar';
 import type { LocalSheetKind } from './components/LocalThingsSheet';
@@ -141,6 +142,7 @@ export default function App() {
   });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   const [restaurantOpen, setRestaurantOpen] = useState(false);
+  const [resourceDownloadsOpen, setResourceDownloadsOpen] = useState(false);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
   const [showAccountCreator, setShowAccountCreator] = useState<boolean>(() => {
@@ -314,6 +316,10 @@ export default function App() {
   };
 
   const handleMenuAction = (action: DockMenuAction) => {
+    if (action === 'resources') {
+      setResourceDownloadsOpen(true);
+      return;
+    }
     if (action === 'nextDay') {
       advanceDay();
       return;
@@ -707,6 +713,10 @@ export default function App() {
       />
 
       <OfflineToast />
+
+      {resourceDownloadsOpen && (
+        <ResourceDownloadPanel onClose={() => setResourceDownloadsOpen(false)} />
+      )}
 
       {/* Transient feedback notice */}
       {notice && (
