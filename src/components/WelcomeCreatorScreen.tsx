@@ -16,6 +16,7 @@ interface WelcomeCreatorScreenProps {
     username: string;
     email: string;
     password: string;
+    accountMode: 'create' | 'login';
     age: number;
     appearance: CharacterAppearance;
   }) => void;
@@ -39,6 +40,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
   const [username, setUsername] = useState(initialUsername || '');
   const [email, setEmail] = useState(initialEmail || '');
   const [password, setPassword] = useState('');
+  const [accountMode, setAccountMode] = useState<'create' | 'login'>('create');
   const [age, setAge] = useState(initialAge || 22);
   const [appearance, setAppearance] = useState<CharacterAppearance>(initialAppearance);
   const [focusMode, setFocusMode] = useState<'full' | 'face'>('full');
@@ -102,6 +104,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
       username: username.trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 20),
       email: email.trim().slice(0, 60),
       password,
+      accountMode,
       age: Math.min(80, Math.max(16, age || 22)),
       appearance,
     });
@@ -206,7 +209,8 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
                     <label className="block"><span className="mb-1 block text-[11px] font-medium text-slate-600">Contraseña (mínimo 8 caracteres)</span><input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required placeholder="Crea tu contraseña" className="h-10 w-full rounded-xl bg-slate-50 px-3 text-sm text-slate-900 ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-[#0B6E69] focus:outline-none" /></label>
                   </div>
                   {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
-                  <button type="submit" className="tap-spring mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B6E69] text-sm font-bold text-white shadow-sm hover:bg-[#095955]">{t('enter')}<ArrowRight className="h-4 w-4" /></button>
+                  <button type="submit" className="tap-spring mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B6E69] text-sm font-bold text-white shadow-sm hover:bg-[#095955]">{accountMode === 'create' ? 'Crear cuenta permanente' : 'Iniciar sesión'}<ArrowRight className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => { setAccountMode(accountMode === 'create' ? 'login' : 'create'); setError(''); }} className="w-full py-2 text-xs font-semibold text-[#0B6E69]">{accountMode === 'create' ? 'Ya tengo una cuenta · Iniciar sesión' : 'No tengo cuenta · Crear una nueva'}</button>
                 </div>
               </div>
 
