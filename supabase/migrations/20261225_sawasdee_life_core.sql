@@ -74,9 +74,9 @@ create policy "Players read their own saves" on public.game_saves for select to 
 create policy "Players write their own saves" on public.game_saves for all to authenticated using (auth.uid() = player_id) with check (auth.uid() = player_id);
 create policy "Relationship participants can read" on public.social_relationships for select to authenticated using (auth.uid() in (requester_id,target_id));
 create policy "Players create relationship requests" on public.social_relationships for insert to authenticated with check (auth.uid() = requester_id);
-create policy "Participants update relationships" on public.social_relationships for update to authenticated using (auth.uid() in (requester_id,target_id)) with check (auth.uid() in (requester_id,target_id));
+
 create policy "Contract parties can read" on public.prenuptial_contracts for select to authenticated using (auth.uid() in (party_a,party_b));
-create policy "Party A creates contract" on public.prenuptial_contracts for insert to authenticated with check (auth.uid() = party_a);
+create policy "Party A creates unsigned contract" on public.prenuptial_contracts for insert to authenticated with check (auth.uid() = party_a and status = 'draft' and cardinality(signatures) = 0);
 create policy "Contract parties update" on public.prenuptial_contracts for update to authenticated using (auth.uid() in (party_a,party_b)) with check (auth.uid() in (party_a,party_b));
 create policy "Property owners can read" on public.player_properties for select to authenticated using (
   created_by = auth.uid() or exists (
@@ -95,7 +95,7 @@ create policy "Creator and owners update property" on public.player_properties f
   where share->>'ownerId' = auth.uid()::text
 ));
 create policy "Divorce parties can read" on public.divorce_cases for select to authenticated using (auth.uid() in (party_a,party_b));
-create policy "A party may file divorce" on public.divorce_cases for insert to authenticated with check (auth.uid() in (party_a,party_b));
+create policy "A party may file divorce" on public.divorce_cases for insert to authenticated with check (auth.uid() = party_a and status = 'filed' and ruling is null and resolved_at is null and claims = '{}'::jsonb);
 create policy "Divorce parties may submit claims" on public.divorce_cases for update to authenticated using (auth.uid() in (party_a,party_b)) with check (auth.uid() in (party_a,party_b));
 create policy "Case parties read events" on public.divorce_case_events for select to authenticated using (
   exists (select 1 from public.divorce_cases c where c.id = case_id and auth.uid() in (c.party_a,c.party_b))
