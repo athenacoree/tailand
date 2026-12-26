@@ -38,6 +38,7 @@ export class WorldRealtimeConnection {
   private joined = false;
   private ref = 0;
   private latestPosition = { x: -8.6, z: 2.2, rotation: 0 };
+  private lastSentPosition = { x: -8.6, z: 2.2, rotation: 0 };
   private players = new Map<string, WorldPlayer>();
   private readonly topic: string;
 
@@ -164,6 +165,10 @@ export class WorldRealtimeConnection {
   publishPosition(x: number, z: number, rotation: number) {
     this.latestPosition = { x, z, rotation };
     if (!this.joined) return;
+    const moved = Math.hypot(x - this.lastSentPosition.x, z - this.lastSentPosition.z) > 0.12;
+    const turned = Math.abs(rotation - this.lastSentPosition.rotation) > 0.12;
+    if (!moved && !turned) return;
+    this.lastSentPosition = { x, z, rotation };
     this.send('broadcast', {
       type: 'broadcast',
       event: 'player_move',
