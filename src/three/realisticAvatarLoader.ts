@@ -40,8 +40,8 @@ function loadSource(id: RealisticAvatarId): Promise<GLTF> {
 /**
  * Loads one of the optional rigged models. The caller owns the returned root
  * and must remove it from its scene and call stop() when the avatar is removed.
- * Geometry/materials are shared with the cached source to avoid multiplying
- * GPU memory; do not dispose those shared resources per player.
+ * Geometry and materials are cloned per preview so scene cleanup cannot
+ * dispose the cached source resources used by future avatars.
  */
 export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<LoadedRealisticAvatar> {
   const gltf = await loadSource(id);
@@ -49,6 +49,12 @@ export async function loadRealisticAvatar(id: RealisticAvatarId): Promise<Loaded
 
   root.traverse((object) => {
     if (object instanceof THREE.Mesh) {
+      object.geometry = object.geometry.clone();
+      if (Array.isArray(object.material)) {
+        object.material = object.material.map((material) => material.clone());
+      } else {
+        object.material = object.material.clone();
+      }
       object.frustumCulled = true;
       object.castShadow = false;
       object.receiveShadow = false;
