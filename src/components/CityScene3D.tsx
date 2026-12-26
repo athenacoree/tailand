@@ -7,6 +7,7 @@ import { THAILAND_CITIES } from '../data/thailandCities';
 import { CITY_BUILDINGS } from '../data/worldMeta';
 import { buildMiniCity, CityHandles } from '../three/cityBuilder';
 import {
+  dampAngle,
   animateCharacterIdle,
   animateCharacterWalk,
   animatePlayerMarker,
@@ -573,7 +574,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         const distance = Math.hypot(dx, dz);
         character.group.position.x = THREE.MathUtils.damp(character.group.position.x, target.x, 12, delta);
         character.group.position.z = THREE.MathUtils.damp(character.group.position.z, target.z, 12, delta);
-        character.group.rotation.y = THREE.MathUtils.damp(character.group.rotation.y, target.rotation, 10, delta);
+        character.group.rotation.y = dampAngle(character.group.rotation.y, target.rotation, 10, delta);
         if (distance > 0.045) animateCharacterWalk(character, delta, 2.4);
         else animateCharacterIdle(character, elapsed, delta);
       }
@@ -615,7 +616,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         );
         pGroup.position.x = nextPos.x;
         pGroup.position.z = nextPos.z;
-        pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+        pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
         animateCharacterWalk(city.player, delta, moveRate);
       } else if (moveTargetRef.current) {
         _dir.subVectors(moveTargetRef.current, pGroup.position);
@@ -635,7 +636,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           );
           pGroup.position.x = nextPos.x;
           pGroup.position.z = nextPos.z;
-          pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+          pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
           animateCharacterWalk(city.player, delta, moveRate);
         } else {
           const nextWp = pathQueueRef.current.shift();
@@ -677,12 +678,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         _target.lerpVectors(a, b, npc.t);
         const safe = resolveCollisions({ x: _target.x, z: _target.z }, city.colliders, 0.52);
         npc.char.group.position.set(safe.x, 0, safe.z);
-        npc.char.group.rotation.y = THREE.MathUtils.damp(
-          npc.char.group.rotation.y,
-          Math.atan2(b.x - a.x, b.z - a.z),
-          8,
-          delta
-        );
+        npc.char.group.rotation.y = dampAngle(npc.char.group.rotation.y, Math.atan2(b.x - a.x, b.z - a.z), 8, delta);
         animateCharacterWalk(npc.char, delta, npc.speed);
       }
 
@@ -702,12 +698,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
               0.52
             );
             pol.group.position.set(safeR.x, 0, safeR.z);
-            pol.group.rotation.y = THREE.MathUtils.damp(
-              pol.group.rotation.y,
-              Math.atan2(_dir.x, _dir.z),
-              10,
-              delta
-            );
+            pol.group.rotation.y = dampAngle(pol.group.rotation.y, Math.atan2(_dir.x, _dir.z), 10, delta);
             animateCharacterWalk(pol, delta, 2.8);
           } else {
             pol.group.visible = false;
@@ -726,22 +717,12 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
               0.52
             );
             pol.group.position.set(safeP.x, 0, safeP.z);
-            pol.group.rotation.y = THREE.MathUtils.damp(
-              pol.group.rotation.y,
-              Math.atan2(_dir.x, _dir.z),
-              10,
-              delta
-            );
+            pol.group.rotation.y = dampAngle(pol.group.rotation.y, Math.atan2(_dir.x, _dir.z), 10, delta);
             animateCharacterWalk(pol, delta, 2.9);
           } else {
             policePhaseRef.current = 'assisting';
             policeTimerRef.current += delta;
-            pol.group.rotation.y = THREE.MathUtils.damp(
-              pol.group.rotation.y,
-              Math.atan2(pGroup.position.x - pol.group.position.x, pGroup.position.z - pol.group.position.z),
-              8,
-              delta
-            );
+            pol.group.rotation.y = dampAngle(pol.group.rotation.y, Math.atan2(pGroup.position.x - pol.group.position.x, pGroup.position.z - pol.group.position.z), 8, delta);
             animateCharacterIdle(pol, elapsed, delta);
             if (policeTimerRef.current >= 9.0) {
               policePhaseRef.current = 'retiring';
