@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
-import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
+import { getValidSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
 import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
@@ -105,18 +105,46 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
 
   useEffect(() => {
     let alive = true;
-    const refresh = () => getValidSession().then(async value => {
-      if (!alive) return;
-      if (value) { setSession(value); return; }
-      // Multiplayer now requires a permanent email/password account.
-      // Never create anonymous identities in the background.
-      if (alive) setSession(null);
-    }).catch(cause => { if (alive) { setSession(null); setError(cause instanceof Error ? cause.message : 'No se pudo iniciar como invitado.'); } });
-    refresh();
-    const onAuth = () => refresh();
+    let guestSignIn: Promise<GameAuthSession> | null = null;
+
+    const refresh = async () => {
+      try {
+        const existing = await getValidSession();
+        if (!alive) return;
+        if (existing) {
+          setSession(existing);
+          return;
+        }
+
+        // A Supabase anonymous session gives each visitor a temporary player ID.
+        // No email, password, or permanent account is requested from the player.
+        if (!guestSignIn) guestSignIn = signInAnonymously();
+        const guest = await guestSignIn;
+        if (alive) {
+          setSession(guest);
+          setError('');
+        }
+      } catch (cause) {
+        if (alive) {
+          setSession(null);
+          setError(cause instanceof Error
+            ? cause.message
+            : 'No se pudo entrar como invitado. Comprueba que Anonymous Sign-ins esté habilitado en Supabase.');
+        }
+      } finally {
+        guestSignIn = null;
+      }
+    };
+
+    void refresh();
+    const onAuth = () => { void refresh(); };
     window.addEventListener('sawasdee-auth-changed', onAuth);
     window.addEventListener('focus', onAuth);
-    return () => { alive = false; window.removeEventListener('sawasdee-auth-changed', onAuth); window.removeEventListener('focus', onAuth); };
+    return () => {
+      alive = false;
+      window.removeEventListener('sawasdee-auth-changed', onAuth);
+      window.removeEventListener('focus', onAuth);
+    };
   }, []);
 
   useEffect(() => {
