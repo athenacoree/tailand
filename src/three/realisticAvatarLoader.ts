@@ -16,8 +16,8 @@ export interface LoadedRealisticAvatar {
 
 // These filenames match the rigged GLB assets committed under public/assets/avatars.
 const MODEL_URLS: Record<RealisticAvatarId, string> = {
-  male: '/assets/avatars/man-base-character-rigged.glb',
-  female: '/assets/avatars/woman-base-character-rigged.glb',
+  male: `${import.meta.env.BASE_URL}assets/avatars/man-base-character-rigged.glb`,
+  female: `${import.meta.env.BASE_URL}assets/avatars/woman-base-character-rigged.glb`,
 };
 
 const loader = new GLTFLoader();
