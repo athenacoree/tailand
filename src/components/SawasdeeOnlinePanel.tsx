@@ -37,11 +37,8 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
   const [tab, setTab] = useState<'account' | 'property' | 'court'>('account');
 
-  useEffect(() => {
-    let alive = true;
-    getValidSession().then(value => { if (alive) setSession(value); });
-    return () => { alive = false; };
-  }, []);
+  // Abrir este panel no inicia una sesión ni realiza una conexión automática.
+  // La sesión local ya se lee en el inicializador del estado.
 
   const loadRecords = async (active: GameAuthSession) => {
     const [contractRows, propertyRows, caseRows, eventRows] = await Promise.all([
