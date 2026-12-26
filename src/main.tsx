@@ -4,18 +4,61 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-// Register service worker safely only in production builds (never against Vite dev server)
-if (import.meta.env.PROD) {
-  try {
-    registerSW({
-      immediate: false,
-      onRegisterError: () => {
-        // Silently ignore SW registration errors in restricted or subpath environments
+import { getPwaUpdateInfo, initializeReleaseBaseline } from './services/pwaRelease';
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+};
+
+// Offer the browser's native PWA installation prompt when it is supported.
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  const installEvent = event as InstallPromptEvent;
+  window.dispatchEvent(new CustomEvent('sawasdee:pwa-installable', {
+    detail: {
+      install: async () => {
+        await installEvent.prompt();
+        const choice = await installEvent.userChoice;
+        return choice.outcome === 'accepted';
       },
-    });
-  } catch {
-    // Ignore if serviceWorker is unsupported
-  }
+    },
+  }));
+});
+
+// Register in prompt mode: a new release is downloaded and staged, then the
+// player decides when to reload into it. Existing game saves are never cleared.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void initializeReleaseBaseline().finally(() => {
+    try {
+      let updateSW: ((reloadPage?: boolean) => Promise<void>) | undefined;
+      updateSW = registerSW({
+        immediate: true,
+        onNeedRefresh: () => {
+          void getPwaUpdateInfo().then((info) => {
+            if (!info) return;
+            window.dispatchEvent(new CustomEvent('sawasdee:pwa-update', {
+              detail: {
+                info,
+                apply: async () => { await updateSW?.(true); },
+              },
+            }));
+          });
+        },
+        onRegisteredSW: (_swUrl, registration) => {
+          if (!registration) return;
+          // Check for a published release regularly instead of waiting for a
+          // browser's long default service-worker update interval.
+          window.setInterval(() => { void registration.update().catch(() => undefined); }, 5 * 60 * 1000);
+        },
+        onRegisterError: () => {
+          // The app remains usable even if service-worker installation is blocked.
+        },
+      });
+    } catch {
+      // The app remains usable in browsers with restricted service workers.
+    }
+  });
 }
 
 class AppErrorBoundary extends React.Component<
