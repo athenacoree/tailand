@@ -182,6 +182,26 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
     if (nameRef.current) setCharacterNameLabel(avatar, nameRef.current);
     charRef.current = avatar;
     scene.add(avatar.group);
+    const initialLoadToken = ++realisticLoadToken.current;
+    loadRealisticAvatar(appRef.current.gender === 'female' ? 'female' : 'male')
+      .then((loaded) => {
+        if (initialLoadToken !== realisticLoadToken.current || !alive) {
+          loaded.stop();
+          return;
+        }
+        const bounds = new THREE.Box3().setFromObject(loaded.root);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const scale = size.y > 0 ? 1.9 / size.y : 1;
+        loaded.root.scale.setScalar(scale);
+        loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+        avatar.group.visible = false;
+        scene.add(loaded.root);
+        realisticRef.current = loaded;
+      })
+      .catch(() => {
+        // Procedural avatar remains available if remote loading is blocked.
+      });
 
     let lastFocus = focusRef.current;
     let userDragging = false;
