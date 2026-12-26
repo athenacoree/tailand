@@ -152,6 +152,15 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
           aria-label="Más funciones"
           className="fixed right-3 top-[52%] z-40 flex w-[184px] flex-col gap-2 sm:right-5 sm:w-[196px]"
         >
+          <button
+            type="button"
+            onClick={toggleDockOrientation}
+            className="float-bubble anim-bubble flex min-h-8 items-center justify-between gap-3 rounded-full px-3 text-[10px] font-semibold text-slate-700"
+            aria-label="Cambiar orientación de la barra"
+          >
+            <span>Barra {dockOrientation === 'horizontal' ? 'horizontal' : 'vertical'}</span>
+            <span className="rounded-full bg-white/80 px-2 py-0.5">{dockOrientation === 'horizontal' ? '↕' : '↔'}</span>
+          </button>
           {visibleMenuItems.map((item, idx) => {
             const Icon = item.icon;
             return (
