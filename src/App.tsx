@@ -1041,9 +1041,13 @@ export default function App() {
             initialUsername={state.profile.username}
             initialEmail={state.profile.email}
             initialAppearance={state.appearance}
-            onComplete={(payload) => {
-              completeAccountSetup(payload);
-              setShowAccountCreator(false);
+            onComplete={async (payload) => {
+              try {
+                await completeAccountSetup(payload);
+                setShowAccountCreator(false);
+              } catch (error) {
+                window.alert(error instanceof Error ? error.message : 'No se pudo guardar la cuenta. Comprueba tu conexión e inténtalo otra vez.');
+              }
             }}
             onSkip={
               typeof window !== 'undefined' &&
