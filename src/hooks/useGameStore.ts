@@ -1053,7 +1053,6 @@ export function useGameStore() {
     setState((prev) => ({
       ...prev,
       hour: 8,
-      day: prev.day + 1,
       needs: {
         hunger: clamp(prev.needs.hunger + 12),
         sleep: 5,
@@ -1061,7 +1060,7 @@ export function useGameStore() {
         motivation: clamp(prev.needs.motivation + 12),
       },
       stats: applyStatDelta(prev.stats, { energy: 48, health: 3, sanuk: 7 }),
-      logs: appendLog(prev.logs, prev.day + 1, 'Dormiste en casa y comenzaste un nuevo día descansado.', '+48 energía', 'positive'),
+      logs: appendLog(prev.logs, prev.day, 'Dormiste en casa y recuperaste energía para continuar el día.', '+48 energía', 'positive'),
     }));
     flash('Has descansado durante la noche', 'positive');
   }, [flash]);
