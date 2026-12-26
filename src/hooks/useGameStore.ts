@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getValidSession, gameRest } from '../services/supabaseAuth';
+import { getValidSession, gameRest, signUpWithPassword } from '../services/supabaseAuth';
 import { saveGameToCloud } from '../services/supabaseSync';
 import { COURIER_JOBS, DUTY_FREE_ITEMS, getAirportByCode } from '../data/airports';
 import {
@@ -1618,6 +1618,7 @@ export function useGameStore() {
       name: string;
       username: string;
       email: string;
+      password: string;
       age: number;
       appearance: CharacterAppearance;
     }) => {
@@ -1645,9 +1646,10 @@ export function useGameStore() {
 
       // Save locally first so the player's progress is not lost if the network fails.
       setState(nextState);
-      const session = await getValidSession();
+      const registration = await signUpWithPassword(payload.email, payload.password);
+      const session = registration.session;
       if (!session) {
-        throw new Error('No hay una sesión activa. Activa el acceso de invitados en Supabase y vuelve a intentarlo.');
+        throw new Error('La cuenta se creó, pero Supabase exige confirmar el correo. Revisa tu bandeja de entrada y confirma la dirección antes de iniciar sesión.');
       }
 
       // The profile is keyed by the authenticated player UUID; RLS only permits
