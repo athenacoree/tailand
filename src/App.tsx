@@ -421,7 +421,7 @@ export default function App() {
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
       <MultiplayerPanel
         open={multiplayerOpen || !!multiplayer.incomingCall || multiplayer.callState !== 'idle'}
-        onClose={() => setMultiplayerOpen(false)}
+        onClose={() => { if (multiplayer.incomingCall) multiplayer.rejectCall(); else if (multiplayer.callState !== 'idle') multiplayer.endCall(); setMultiplayerOpen(false); }}
         authenticated={!!multiplayer.session}
         currentUserId={multiplayer.session?.user.id}
         players={multiplayer.players}
