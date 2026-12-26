@@ -39,7 +39,7 @@ export interface WorldMessage {
 interface Callbacks {
   onPlayers: (players: WorldPlayer[]) => void;
   onMessage: (message: WorldMessage) => void;
-  onDirectMessage: (message: WorldDirectMessage) => void;
+  onDirectMessageNotification: (messageId: string) => void;
   onCallSignal: (signal: WorldCallSignal) => void;
   onStatus: (status: 'connecting' | 'connected' | 'disconnected' | 'error', error?: string) => void;
 }
@@ -163,7 +163,7 @@ export class WorldRealtimeConnection {
         this.emitPlayers();
       }
       if ((payload as any)?.event === 'chat_message' && data.message) this.callbacks.onMessage(data.message as WorldMessage);
-      if ((payload as any)?.event === 'direct_message' && data.message && (data.message.recipient_id === this.session.user.id || data.message.sender_id === this.session.user.id)) this.callbacks.onDirectMessage(data.message as WorldDirectMessage);
+      if ((payload as any)?.event === 'direct_message' && data.id && data.recipient_id === this.session.user.id) this.callbacks.onDirectMessageNotification(String(data.id));
       if ((payload as any)?.event === 'call_signal' && data.signal && data.signal.toUserId === this.session.user.id) this.callbacks.onCallSignal(data.signal as WorldCallSignal);
     }
   }
@@ -203,7 +203,7 @@ export class WorldRealtimeConnection {
   }
   publishDirectMessage(message: WorldDirectMessage) {
     if (!this.joined) return;
-    this.send('broadcast', { type: 'broadcast', event: 'direct_message', payload: { message } });
+    this.send('broadcast', { type: 'broadcast', event: 'direct_message', payload: { id: message.id, recipient_id: message.recipient_id } });
   }
   publishCallSignal(signal: WorldCallSignal) {
     if (!this.joined) throw new Error('No estás conectado al mundo online.');
@@ -257,4 +257,12 @@ export async function sendDirectMessage(session: GameAuthSession, recipientId: s
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(payload?.message || `No se pudo enviar el mensaje privado (${response.status}).`);
   return Array.isArray(payload) ? payload[0] as WorldDirectMessage : payload as WorldDirectMessage;
+}
+
+export async function fetchDirectMessageById(session: GameAuthSession, messageId: string): Promise<WorldDirectMessage | null> {
+  const url = `${SUPABASE_URL}/rest/v1/player_direct_messages?id=eq.${encodeURIComponent(messageId)}&select=id,sender_id,recipient_id,body,created_at&limit=1`;
+  const response = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` } });
+  if (!response.ok) throw new Error(`No se pudo recibir el mensaje privado (${response.status}).`);
+  const rows = await response.json() as WorldDirectMessage[];
+  return rows[0] ?? null;
 }
