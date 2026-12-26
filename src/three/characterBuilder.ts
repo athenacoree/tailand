@@ -1012,7 +1012,48 @@ function syncFacePixelRelief(char: ArticulatedCharacter, app: CharacterAppearanc
   }
 }
 
+function replaceCharacterAvatarModel(char: ArticulatedCharacter, gender: GenderOption) {
+  char.realisticMixer?.stopAllAction();
+  if (char.realisticRoot) {
+    char.group.remove(char.realisticRoot);
+    char.realisticRoot.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+  }
+  char.realisticRoot = undefined;
+  char.realisticMixer = undefined;
+  char.realisticWalkAction = undefined;
+  char.realisticRunAction = undefined;
+  char.realisticActiveAction = undefined;
+  char.realisticActionMode = 'idle';
+
+  const root = createPreparedAvatar(gender === 'female' ? 'female' : 'male');
+  if (root) {
+    root.position.y += 0.045;
+    root.userData.idleBaseY = root.position.y;
+    char.group.add(root);
+    char.realisticRoot = root;
+    const mixer = new THREE.AnimationMixer(root);
+    char.realisticMixer = mixer;
+    const clips = root.userData.animationClips as THREE.AnimationClip[] | undefined;
+    const walkClip = clips?.find((clip) => /walk/i.test(clip.name));
+    const runClip = clips?.find((clip) => /run/i.test(clip.name));
+    if (walkClip) char.realisticWalkAction = mixer.clipAction(walkClip).setLoop(THREE.LoopRepeat, Infinity);
+    if (runClip) char.realisticRunAction = mixer.clipAction(runClip).setLoop(THREE.LoopRepeat, Infinity);
+    char.bodyGroup.visible = false;
+  } else {
+    // Keep the procedural character visible if a model cannot be created.
+    char.bodyGroup.visible = true;
+  }
+  char.gender = gender;
+}
+
 export function syncCharacterAppearance(char: ArticulatedCharacter, app: CharacterAppearance) {
+  if (char.gender !== app.gender) replaceCharacterAvatarModel(char, app.gender);
   const outfit = OUTFITS.find((o) => o.id === app.outfitId) ?? OUTFITS[0];
   char.shirtMeshes.forEach((m) => (m.material as THREE.MeshStandardMaterial).color.set(outfit.shirtHex));
   char.pantsMeshes.forEach((m) => (m.material as THREE.MeshStandardMaterial).color.set(outfit.pantsHex));
