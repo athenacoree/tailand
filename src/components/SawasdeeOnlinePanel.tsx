@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudDownload, CloudUpload, FileSignature, Gavel, LogOut, X } from 'lucide-react';
 import type { GameState } from '../types/game';
-import { gameRest, getValidSession, readStoredSession, signInWithPassword, signOutGameAccount, signUpWithPassword, type GameAuthSession } from '../services/supabaseAuth';
+import { gameRest, getValidSession, readStoredSession, signInAnonymously, signInWithPassword, signOutGameAccount, signUpWithPassword, type GameAuthSession } from '../services/supabaseAuth';
 
 interface Props {
   gameState: GameState;
@@ -37,11 +37,8 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
   const [tab, setTab] = useState<'account' | 'property' | 'court'>('account');
 
-  useEffect(() => {
-    let alive = true;
-    getValidSession().then(value => { if (alive) setSession(value); });
-    return () => { alive = false; };
-  }, []);
+  // Abrir este panel no inicia una sesión ni realiza una conexión automática.
+  // La sesión local ya se lee en el inicializador del estado.
 
   const loadRecords = async (active: GameAuthSession) => {
     const [contractRows, propertyRows, caseRows, eventRows] = await Promise.all([
@@ -67,6 +64,11 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
     try { await task(); } catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo completar la operación.'); }
     finally { setBusy(false); }
   };
+  const connectAsGuest = () => withBusy(async () => {
+    const active = await getValidSession() || await signInAnonymously();
+    setSession(active);
+    setMessage('Conectado como invitado. Ya puedes entrar al mundo compartido.');
+  });
   const authenticate = () => withBusy(async () => {
     if (!email.trim() || password.length < 8) throw new Error('Introduce un correo y una contraseña de al menos 8 caracteres.');
     if (mode === 'signup') {
@@ -175,7 +177,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
         </div>
         {tab === 'account' && (
           <div className="space-y-3">
-            {!session ? <><p className="text-sm text-slate-600">Crea una cuenta para respaldar la partida y compartir propiedades. Tu partida local sigue funcionando sin registrarte.</p><div className="flex gap-2"><button onClick={() => setMode('login')} className={`flex-1 rounded-xl py-2 text-xs font-semibold ${mode==='login'?'bg-teal-700 text-white':'bg-slate-200 text-slate-700'}`}>Entrar</button><button onClick={() => setMode('signup')} className={`flex-1 rounded-xl py-2 text-xs font-semibold ${mode==='signup'?'bg-teal-700 text-white':'bg-slate-200 text-slate-700'}`}>Crear cuenta</button></div><input className={fieldClass} type="email" autoComplete="email" placeholder="Correo electrónico" value={email} onChange={e=>setEmail(e.target.value)}/><input className={fieldClass} type="password" autoComplete={mode==='signup'?'new-password':'current-password'} placeholder="Contraseña (mínimo 8 caracteres)" value={password} onChange={e=>setPassword(e.target.value)}/><button className={`${buttonClass} w-full`} disabled={busy} onClick={authenticate}>{busy?'Conectando…':mode==='signup'?'Crear cuenta':'Iniciar sesión'}</button></> : <><div className="rounded-2xl border border-teal-100 bg-teal-50 p-3 text-xs text-teal-900">Cuenta conectada. ID de jugador: <span className="break-all font-mono">{session.user.id}</span></div><div className="grid grid-cols-2 gap-2"><button className={buttonClass} disabled={busy} onClick={saveCloud}><CloudUpload size={14} className="mr-1 inline"/>Guardar</button><button className={buttonClass} disabled={busy} onClick={restoreCloud}><CloudDownload size={14} className="mr-1 inline"/>Restaurar</button></div><button onClick={()=>withBusy(async()=>{await signOutGameAccount();setSession(null);setMessage('Sesión cerrada. La partida local permanece guardada.');})} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><LogOut size={14} className="mr-1 inline"/>Cerrar sesión</button></>}
+            {!session ? <><p className="text-sm text-slate-600">Crea una cuenta para respaldar la partida y compartir propiedades. Tu partida local sigue funcionando sin registrarte.</p><button className={`${buttonClass} w-full`} disabled={busy} onClick={connectAsGuest}>{busy?'Conectando…':'Continuar como invitado (sin cuenta)'}</button><div className="flex gap-2"><button onClick={() => setMode('login')} className={`flex-1 rounded-xl py-2 text-xs font-semibold ${mode==='login'?'bg-teal-700 text-white':'bg-slate-200 text-slate-700'}`}>Entrar</button><button onClick={() => setMode('signup')} className={`flex-1 rounded-xl py-2 text-xs font-semibold ${mode==='signup'?'bg-teal-700 text-white':'bg-slate-200 text-slate-700'}`}>Crear cuenta</button></div><input className={fieldClass} type="email" autoComplete="email" placeholder="Correo electrónico" value={email} onChange={e=>setEmail(e.target.value)}/><input className={fieldClass} type="password" autoComplete={mode==='signup'?'new-password':'current-password'} placeholder="Contraseña (mínimo 8 caracteres)" value={password} onChange={e=>setPassword(e.target.value)}/><button className={`${buttonClass} w-full`} disabled={busy} onClick={authenticate}>{busy?'Conectando…':mode==='signup'?'Crear cuenta':'Iniciar sesión'}</button></> : <><div className="rounded-2xl border border-teal-100 bg-teal-50 p-3 text-xs text-teal-900">Cuenta conectada. ID de jugador: <span className="break-all font-mono">{session.user.id}</span></div><div className="grid grid-cols-2 gap-2"><button className={buttonClass} disabled={busy} onClick={saveCloud}><CloudUpload size={14} className="mr-1 inline"/>Guardar</button><button className={buttonClass} disabled={busy} onClick={restoreCloud}><CloudDownload size={14} className="mr-1 inline"/>Restaurar</button></div><button onClick={()=>withBusy(async()=>{await signOutGameAccount();setSession(null);setMessage('Sesión cerrada. La partida local permanece guardada.');})} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><LogOut size={14} className="mr-1 inline"/>Cerrar sesión</button></>}
           </div>
         )}
         {tab === 'property' && (
