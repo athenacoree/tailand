@@ -119,7 +119,7 @@ export default defineConfig(() => {
           if (error) return;
           const distDir = path.resolve(import.meta.dirname, 'dist');
           const packageJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as {version?: string};
-          const included = /\\.(js|css|html|ico|png|svg|jpe?g|webp|woff2?|glb)$/i;
+          const included = /\.(js|css|html|ico|png|svg|jpe?g|webp|woff2?|glb)$/i;
           const walk = (directory: string): string[] => fs.readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
             const fullPath = path.join(directory, entry.name);
             return entry.isDirectory() ? walk(fullPath) : [fullPath];
