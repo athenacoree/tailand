@@ -42,7 +42,7 @@ export default function RestaurantScene3D({ currentJobId, appearance, onComplete
       setNotice('No se pudo iniciar la escena 3D en este dispositivo.');
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;

@@ -35,24 +35,20 @@ export function subscribeAvatarPreparation(listener: (progress: AvatarPreparatio
   return () => progressListeners.delete(listener);
 }
 export function getAvatarPreparationProgress() { return preparationProgress; }
-export async function prepareGameAvatars(): Promise<void> {
-  const ids: RealisticAvatarId[] = ['male', 'female'];
+export async function prepareGameAvatars(id: RealisticAvatarId): Promise<void> {
+  // Do not download both 11–13 MB models on startup.
   const sizes: Record<RealisticAvatarId, number> = { male: 11354468, female: 12902608 };
-  const total = ids.reduce((sum, id) => sum + sizes[id], 0);
-  let loaded = 0;
-  publishProgress({ loaded, total, percent: 0, current: 'Preparando avatares…' });
-  for (const id of ids) {
-    publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: id === 'male' ? 'Cargando avatar masculino…' : 'Cargando avatar femenino…' });
-    const completedBefore = loaded;
-    const gltf = await loadSource(id, (bytes) => {
-      const currentLoaded = Math.min(total, completedBefore + bytes);
-      publishProgress({ loaded: currentLoaded, total, percent: Math.min(99, Math.round(currentLoaded / total * 100)), current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…' });
+  const total = sizes[id];
+  publishProgress({ loaded: 0, total, percent: 0, current: id === 'male' ? 'Preparando avatar masculino…' : 'Preparando avatar femenino…' });
+  await loadSource(id, (bytes) => {
+    const loaded = Math.min(total, bytes);
+    publishProgress({
+      loaded, total,
+      percent: Math.min(99, Math.round(loaded / total * 100)),
+      current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…',
     });
-    loadedSources.set(id, gltf);
-    loaded += sizes[id];
-    publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: 'Finalizando modelos…' });
-  }
-  publishProgress({ loaded: total, total, percent: 100, current: '¡El mundo está listo!' });
+  });
+  publishProgress({ loaded: total, total, percent: 100, current: 'Avatar preparado' });
 }
 export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null {
   const gltf = loadedSources.get(id);
@@ -66,8 +62,9 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
       object.material = Array.isArray(object.material)
         ? object.material.map((material) => material.clone())
         : object.material.clone();
-      object.castShadow = true;
-      object.receiveShadow = true;
+      // Character shadows are costly on mobile GPUs; skip per-avatar shadow passes.
+      object.castShadow = false;
+      object.receiveShadow = false;
       // Rigged GLB bounds can be incomplete before the first skeleton update.
       // Disable frustum culling so the avatar cannot disappear from the world
       // while Three.js is still calculating its animated bounds.

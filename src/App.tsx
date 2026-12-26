@@ -24,8 +24,7 @@ import {
   ThailandClockInfo,
 } from './services/thaiWeather';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
-import { prepareGameAvatars, subscribeAvatarPreparation, getAvatarPreparationProgress } from './three/realisticAvatarLoader';
-import type { AvatarPreparationProgress } from './three/realisticAvatarLoader';
+import { prepareGameAvatars } from './three/realisticAvatarLoader';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const CityScene3D = lazy(() =>
@@ -94,16 +93,8 @@ type ActiveSheet =
   | LocalSheetKind;
 
 export default function App() {
-  const [avatarsReady, setAvatarsReady] = useState(false);
-  const [avatarProgress, setAvatarProgress] = useState<AvatarPreparationProgress>(getAvatarPreparationProgress());
-  const [avatarLoadError, setAvatarLoadError] = useState<string | null>(null);
-  const [avatarLoadStartedAt] = useState(() => Date.now());
-  useEffect(() => {
-    const unsubscribe = subscribeAvatarPreparation(setAvatarProgress);
-    let alive = true;
-    prepareGameAvatars().then(() => { if (alive) setAvatarsReady(true); }).catch((error: unknown) => { if (alive) setAvatarLoadError(error instanceof Error ? error.message : String(error)); });
-    return () => { alive = false; unsubscribe(); };
-  }, []);
+  // Render immediately with the lightweight avatar; load the selected GLB in the background.
+  const [avatarRevision, setAvatarRevision] = useState(0);
   const {
     state,
     notice,
@@ -141,6 +132,16 @@ export default function App() {
     importSave,
     updateDockPrefs,
   } = useGameStore();
+
+  // Only fetch the active gender. A failed GLB never blocks the world.
+  useEffect(() => {
+    let alive = true;
+    const gender = state.appearance.gender === 'female' ? 'female' : 'male';
+    void prepareGameAvatars(gender)
+      .then(() => { if (alive) setAvatarRevision((revision) => revision + 1); })
+      .catch((error: unknown) => console.warn('[Sawasdee] Avatar 3D opcional no disponible; se mantiene el modelo ligero.', error));
+    return () => { alive = false; };
+  }, [state.appearance.gender]);
 
   // Always spawn inside the user's home on initial world load!
   const [activeScene, setActiveScene] = useState<'city' | 'regional' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant' | 'university'>('home');
@@ -424,30 +425,6 @@ export default function App() {
                                         ? 'Vida Social y Amigos'
                                         : '';
 
-  if (!avatarsReady && !avatarLoadError) {
-    const percent = Math.max(0, Math.min(100, avatarProgress.percent));
-    const remaining = avatarProgress.total > 0 && avatarProgress.loaded > 0
-      ? Math.max(1, Math.ceil((avatarProgress.total - avatarProgress.loaded) / (avatarProgress.loaded / Math.max(1, (Date.now() - avatarLoadStartedAt) / 1000))))
-      : null;
-    return (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6">
-        <PWAUpdateNotice />
-        <div className="w-full max-w-sm rounded-[28px] bg-white p-6 text-center shadow-2xl">
-          <div className="mx-auto mb-4 h-14 w-14 animate-pulse rounded-2xl bg-[#0B6E69] flex items-center justify-center text-2xl text-white">S</div>
-          <h1 className="text-xl font-black text-slate-900">Preparando Sawasdee Life</h1>
-          <p className="mt-2 text-sm text-slate-500">{avatarProgress.current}</p>
-          <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-[#0B6E69] transition-all duration-300" style={{ width: percent + '%' }} />
-          </div>
-          <div className="mt-2 flex justify-between text-xs font-bold text-slate-500"><span>{percent}%</span><span>{remaining ? `Aprox. ${Math.floor(remaining / 60)} min ${remaining % 60} s restantes` : 'Calculando tiempo restante…'}</span></div>
-          <p className="mt-4 text-[11px] leading-relaxed text-slate-400">Esta preparación inicial carga los modelos 3D para que los personajes reales aparezcan dentro del mundo. En próximas visitas el navegador puede reutilizar los archivos almacenados en caché.</p>
-        </div>
-      </div>
-    );
-  }
-  if (avatarLoadError) {
-    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><PWAUpdateNotice /><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-600">El juego no pudo descargar uno de los archivos 3D. Este es el error técnico:</p><pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-[11px] text-slate-700">{avatarLoadError}</pre><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(null); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch((error: unknown) => setAvatarLoadError(error instanceof Error ? error.message : String(error))); }}>Reintentar</button></div></div>;
-  }
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
       <PWAUpdateNotice />
@@ -484,7 +461,7 @@ export default function App() {
             }
           >
             <CityScene3D
-              key="city-room"
+              key={`city-room-${avatarRevision}`}
               appearance={state.appearance}
               playerName={state.profile.name}
               lightingMood={lightingMood}
@@ -511,7 +488,7 @@ export default function App() {
             }
           >
             <RegionalCityScene3D
-              key={`regional-${activeCityId}`}
+              key={`regional-${activeCityId}-${avatarRevision}`}
               cityId={activeCityId as RegionalCityId}
               appearance={state.appearance}
               playerName={state.profile.name}
@@ -536,7 +513,7 @@ export default function App() {
             }
           >
             <ParkScene3D
-              key="park-room"
+              key={`park-room-${avatarRevision}`}
               appearance={state.appearance}
               lightingMood={lightingMood}
               speedMode={speedMode}
@@ -558,7 +535,7 @@ export default function App() {
             }
           >
             <FairgroundScene3D
-              key="fairground-room"
+              key={`fairground-room-${avatarRevision}`}
               appearance={state.appearance}
               lightingMood={lightingMood}
               speedMode={speedMode}
@@ -574,7 +551,7 @@ export default function App() {
         ) : activeScene === 'restaurant' ? (
           <Suspense fallback={<div className="flex h-full w-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
             <RestaurantScene3D
-              key="restaurant-room"
+              key={`restaurant-room-${avatarRevision}`}
               currentJobId={state.currentJobId}
               appearance={state.appearance}
               onCompleteWork={workShift}
@@ -590,7 +567,7 @@ export default function App() {
             }
           >
             <StoreScene3D
-              key="store-room"
+              key={`store-room-${avatarRevision}`}
               appearance={state.appearance}
               baht={state.baht}
               currentJobId={state.currentJobId}
@@ -612,7 +589,7 @@ export default function App() {
             }
           >
             <UniversityCampusScene3D
-              key="university-room"
+              key={`university-room-${avatarRevision}`}
               appearance={state.appearance}
               playerName={state.profile.name}
               lightingMood={lightingMood}
@@ -635,7 +612,7 @@ export default function App() {
             }
           >
             <HomeInteriorScene3D
-              key={`home-room-${homeState.kind}`}
+              key={`home-room-${homeState.kind}-${avatarRevision}`}
               kind={homeState.kind}
               title={homeState.title}
               appearance={state.appearance}
@@ -674,7 +651,7 @@ export default function App() {
             <div className="h-[min(72dvh,720px)] min-h-[420px] w-full">
               <Suspense fallback={<div className="flex h-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
                 <RestaurantScene3D
-                  key="restaurant-sheet"
+                  key={`restaurant-sheet-${avatarRevision}`}
                   currentJobId={state.currentJobId}
                   appearance={state.appearance}
                   onCompleteWork={workShift}

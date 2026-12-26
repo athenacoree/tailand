@@ -56,10 +56,20 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,glb,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,webmanifest}'],
           maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
           navigateFallback: null,
           runtimeCaching: [
+            {
+              // Download and cache only the selected avatar, not both models at install.
+              urlPattern: /avatars.*glb$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sawasdee-avatar-models-v1',
+                expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
