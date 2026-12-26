@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
-import { getValidSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
+import { getValidSession, readStoredSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
 import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
@@ -103,48 +103,27 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     }
   }, [closePeer, sendSignal]);
 
+  const connectAsGuest = useCallback(async () => {
+    try {
+      setError('');
+      const existing = await getValidSession();
+      const active = existing || await signInAnonymously();
+      setSession(active);
+      return active;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'No se pudo conectar como invitado. Comprueba la configuración de Supabase.';
+      setError(message);
+      throw cause;
+    }
+  }, []);
+
   useEffect(() => {
-    let alive = true;
-    let guestSignIn: Promise<GameAuthSession> | null = null;
-
-    const refresh = async () => {
-      try {
-        const existing = await getValidSession();
-        if (!alive) return;
-        if (existing) {
-          setSession(existing);
-          return;
-        }
-
-        // A Supabase anonymous session gives each visitor a temporary player ID.
-        // No email, password, or permanent account is requested from the player.
-        if (!guestSignIn) guestSignIn = signInAnonymously();
-        const guest = await guestSignIn;
-        if (alive) {
-          setSession(guest);
-          setError('');
-        }
-      } catch (cause) {
-        if (alive) {
-          setSession(null);
-          setError(cause instanceof Error
-            ? cause.message
-            : 'No se pudo entrar como invitado. Comprueba que Anonymous Sign-ins esté habilitado en Supabase.');
-        }
-      } finally {
-        guestSignIn = null;
-      }
-    };
-
-    void refresh();
-    const onAuth = () => { void refresh(); };
+    // Solo lee la sesión local al iniciar. No contacta Supabase hasta que el jugador
+    // elige conectarse desde Opciones de cuenta.
+    setSession(readStoredSession());
+    const onAuth = () => setSession(readStoredSession());
     window.addEventListener('sawasdee-auth-changed', onAuth);
-    window.addEventListener('focus', onAuth);
-    return () => {
-      alive = false;
-      window.removeEventListener('sawasdee-auth-changed', onAuth);
-      window.removeEventListener('focus', onAuth);
-    };
+    return () => window.removeEventListener('sawasdee-auth-changed', onAuth);
   }, []);
 
   useEffect(() => {
@@ -253,5 +232,5 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     closePeer();
   }, [sendSignal, closePeer]);
 
-  return { session, players, messages, directMessages, status, error, publishPosition, sendMessage, sendPrivateMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
+  return { session, players, messages, directMessages, status, error, connectAsGuest, publishPosition, sendMessage, sendPrivateMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
 }
