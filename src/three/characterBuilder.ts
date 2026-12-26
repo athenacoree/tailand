@@ -69,7 +69,8 @@ export interface ArticulatedCharacter {
   baseScale: number;
   gender: GenderOption;
   realisticRoot?: THREE.Group;
-  realisticMixer?: THREE.AnimationMixer;\n  realisticWalkAction?: THREE.AnimationAction;
+  realisticMixer?: THREE.AnimationMixer;
+  realisticWalkAction?: THREE.AnimationAction;
 }
 
 const THIGH_LEN = 0.39;
