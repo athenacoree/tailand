@@ -9,6 +9,7 @@ import {
   RegionalCityId,
 } from '../data/thailandCities';
 import {
+  dampAngle,
   animateCharacterIdle,
   animateCharacterWalk,
   animatePlayerMarker,
@@ -450,12 +451,7 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
         _target.lerpVectors(a, b, npc.t);
         const safe = resolveCollisions({ x: _target.x, z: _target.z }, city.colliders, 0.48);
         npc.char.group.position.set(safe.x, 0, safe.z);
-        npc.char.group.rotation.y = THREE.MathUtils.damp(
-          npc.char.group.rotation.y,
-          Math.atan2(b.x - a.x, b.z - a.z),
-          8,
-          delta
-        );
+        npc.char.group.rotation.y = dampAngle(npc.char.group.rotation.y, Math.atan2(b.x - a.x, b.z - a.z), 8, delta);
         animateCharacterWalk(npc.char, delta, npc.speed);
       }
 
@@ -470,7 +466,7 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
         const distance = Math.hypot(target.x - character.group.position.x, target.z - character.group.position.z);
         character.group.position.x = THREE.MathUtils.damp(character.group.position.x, target.x, 12, delta);
         character.group.position.z = THREE.MathUtils.damp(character.group.position.z, target.z, 12, delta);
-        character.group.rotation.y = THREE.MathUtils.damp(character.group.rotation.y, target.rotation, 10, delta);
+        character.group.rotation.y = dampAngle(character.group.rotation.y, target.rotation, 10, delta);
         if (distance > 0.045) animateCharacterWalk(character, delta, 2.4);
         else animateCharacterIdle(character, elapsed, delta);
       }
@@ -508,7 +504,7 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
         );
         pGroup.position.x = safe.x;
         pGroup.position.z = safe.z;
-        pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+        pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
         animateCharacterWalk(city.player, delta, moveRate);
       } else if (moveTargetRef.current) {
         _dir.subVectors(moveTargetRef.current, pGroup.position);
@@ -524,7 +520,7 @@ export const RegionalCityScene3D: React.FC<RegionalCityScene3DProps> = ({
           );
           pGroup.position.x = safe.x;
           pGroup.position.z = safe.z;
-          pGroup.rotation.y = THREE.MathUtils.damp(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
+          pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
           animateCharacterWalk(city.player, delta, moveRate);
         } else {
           const nextWp = pathQueueRef.current.shift();
