@@ -1,7 +1,7 @@
 import type { GameState } from '../types/game';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://akkotzmreadksrcuykhs.supabase.co';
+const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_iera0nuspNKNZp0BaXleOw_BRo5ocki';
 const QUEUE_KEY = 'sawasdee_sync_queue_v1';
 export type SyncStatus = 'disabled' | 'offline' | 'ready' | 'error';
 type QueuedSave = { playerId: string; state: GameState; updatedAt: string };
