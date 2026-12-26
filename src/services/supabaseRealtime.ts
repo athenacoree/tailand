@@ -40,7 +40,7 @@ interface Callbacks {
   onPlayers: (players: WorldPlayer[]) => void;
   onMessage: (message: WorldMessage) => void;
   onDirectMessageNotification: (messageId: string) => void;
-  onCallSignal: (signal: WorldCallSignal) => void;
+  onCallSignalNotification: (signalId: string) => void;
   onStatus: (status: 'connecting' | 'connected' | 'disconnected' | 'error', error?: string) => void;
 }
 type PhoenixFrame = [string | null, string | null, string, string, Record<string, unknown>];
@@ -164,7 +164,7 @@ export class WorldRealtimeConnection {
       }
       if ((payload as any)?.event === 'chat_message' && data.message) this.callbacks.onMessage(data.message as WorldMessage);
       if ((payload as any)?.event === 'direct_message' && data.id && data.recipient_id === this.session.user.id) this.callbacks.onDirectMessageNotification(String(data.id));
-      if ((payload as any)?.event === 'call_signal' && data.signal && data.signal.toUserId === this.session.user.id) this.callbacks.onCallSignal(data.signal as WorldCallSignal);
+      if ((payload as any)?.event === 'call_signal' && data.id && data.recipient_id === this.session.user.id) this.callbacks.onCallSignalNotification(String(data.id));
     }
   }
   private upsertPresence(meta: any) {
@@ -205,9 +205,9 @@ export class WorldRealtimeConnection {
     if (!this.joined) return;
     this.send('broadcast', { type: 'broadcast', event: 'direct_message', payload: { id: message.id, recipient_id: message.recipient_id } });
   }
-  publishCallSignal(signal: WorldCallSignal) {
+  publishCallSignal(signalId: string, recipientId: string) {
     if (!this.joined) throw new Error('No estás conectado al mundo online.');
-    this.send('broadcast', { type: 'broadcast', event: 'call_signal', payload: { signal } });
+    this.send('broadcast', { type: 'broadcast', event: 'call_signal', payload: { id: signalId, recipient_id: recipientId } });
   }
   close() {
     this.closed = true;
@@ -265,4 +265,25 @@ export async function fetchDirectMessageById(session: GameAuthSession, messageId
   if (!response.ok) throw new Error(`No se pudo recibir el mensaje privado (${response.status}).`);
   const rows = await response.json() as WorldDirectMessage[];
   return rows[0] ?? null;
+}
+
+export async function persistCallSignal(session: GameAuthSession, recipientId: string, senderName: string, kind: WorldCallSignal['kind'], data?: Record<string, unknown>): Promise<{ id: string; recipient_id: string }> {
+  if (recipientId === session.user.id) throw new Error('No puedes llamarte a ti mismo.');
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/player_call_signals`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ sender_id: session.user.id, recipient_id: recipientId, sender_name: clampName(senderName), kind, payload: data ?? null }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.message || `No se pudo señalizar la llamada (${response.status}).`);
+  const row = Array.isArray(payload) ? payload[0] : payload;
+  return { id: row.id as string, recipient_id: row.recipient_id as string };
+}
+export async function fetchCallSignalById(session: GameAuthSession, signalId: string): Promise<WorldCallSignal | null> {
+  const url = `${SUPABASE_URL}/rest/v1/player_call_signals?id=eq.${encodeURIComponent(signalId)}&select=id,sender_id,recipient_id,sender_name,kind,payload&limit=1`;
+  const response = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` } });
+  if (!response.ok) throw new Error(`No se pudo recibir la señal de llamada (${response.status}).`);
+  const rows = await response.json() as Array<{ sender_id: string; recipient_id: string; sender_name: string; kind: WorldCallSignal['kind']; payload?: Record<string, unknown> | null }>;
+  const row = rows[0];
+  return row ? { fromUserId: row.sender_id, toUserId: row.recipient_id, fromName: row.sender_name, kind: row.kind, data: row.payload ?? undefined } : null;
 }
