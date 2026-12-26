@@ -55,3 +55,9 @@ end;
 $$;
 revoke all on function public.file_divorce_case(uuid, uuid, uuid[]) from public;
 grant execute on function public.file_divorce_case(uuid, uuid, uuid[]) to authenticated;
+-- SECURITY DEFINER RPCs are authenticated-only; explicitly remove the anon grant.
+revoke execute on function public.register_prenuptial_property(text,text,uuid,numeric) from anon;
+revoke execute on function public.file_divorce_case(uuid,uuid,uuid[]) from anon;
+revoke execute on function public.sign_prenuptial_contract(uuid) from anon;
+revoke execute on function public.submit_divorce_claim(uuid,text) from anon;
+revoke execute on function public.accept_relationship_request(uuid) from anon;
