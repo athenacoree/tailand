@@ -36,6 +36,12 @@ declare new_case_id uuid; property_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if other_party_id is null or other_party_id = auth.uid() then raise exception 'A different second party is required'; end if;
+  if prenup_id is null and not exists (
+    select 1 from public.social_relationships r
+    where r.status = 'accepted' and r.relationship_type in ('partner','married')
+      and ((r.requester_id = auth.uid() and r.target_id = other_party_id)
+        or (r.target_id = auth.uid() and r.requester_id = other_party_id))
+  ) then raise exception 'An accepted partner relationship or a shared prenup is required'; end if;
   if prenup_id is not null and not exists (
     select 1 from public.prenuptial_contracts c where c.id = prenup_id and c.status in ('active','disputed')
     and ((c.party_a = auth.uid() and c.party_b = other_party_id) or (c.party_b = auth.uid() and c.party_a = other_party_id))
