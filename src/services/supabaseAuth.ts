@@ -46,6 +46,13 @@ function normalizeSession(data: any): GameAuthSession | null {
     user: { id: data.user.id, email: data.user.email },
   };
 }
+export async function signInAnonymously() {
+  const data = await authRequest('signup', {});
+  const session = normalizeSession(data);
+  if (!session) throw new Error('El servidor no permitió crear una sesión de invitado. Comprueba que Anonymous Sign-ins esté habilitado en Supabase.');
+  storeSession(session);
+  return session;
+}
 export async function signInWithPassword(email: string, password: string) {
   const data = await authRequest('token?grant_type=password', { email: email.trim(), password });
   const session = normalizeSession(data);
