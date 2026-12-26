@@ -19,7 +19,7 @@ export function PWAUpdateNotice() {
     };
     const onInstall = (event: Event) => {
       const detail = (event as CustomEvent<InstallDetail>).detail;
-      if (detail?.install) setInstall(detail);
+      if (detail) setInstall(detail);
     };
     window.addEventListener('sawasdee:pwa-update', onUpdate);
     window.addEventListener('sawasdee:pwa-installable', onInstall);
