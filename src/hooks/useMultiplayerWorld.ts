@@ -33,6 +33,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     }
     let alive = true;
     setError('');
+    setMessages([]);
     fetchWorldMessages(worldKey, session).then(rows => { if (alive) setMessages(rows); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar el chat.'); });
     const connection = new WorldRealtimeConnection(worldKey, session, playerName, appearance, {
       onPlayers: next => { if (alive) setPlayers(next); },
@@ -45,7 +46,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       connection.close();
       if (connectionRef.current === connection) connectionRef.current = null;
     };
-  }, [worldKey, session?.user.id]);
+  }, [worldKey, session?.user.id, playerName, appearance]);
 
   const publishPosition = useCallback((x: number, z: number, rotation: number) => {
     connectionRef.current?.publishPosition(x, z, rotation);
@@ -53,9 +54,14 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
 
   const sendMessage = useCallback(async (body: string) => {
     if (!worldKey || !session) throw new Error('Inicia sesión para participar en el mundo online.');
-    const message = await sendWorldMessage(worldKey, session, playerName, body);
-    setMessages(prev => [...prev.filter(m => m.id !== message.id), message].slice(-60));
-    connectionRef.current?.publishChat(message);
+    try {
+      const message = await sendWorldMessage(worldKey, session, playerName, body);
+      setMessages(prev => [...prev.filter(m => m.id !== message.id), message].slice(-60));
+      connectionRef.current?.publishChat(message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo enviar el mensaje.');
+      throw cause;
+    }
   }, [worldKey, session, playerName]);
 
   return { session, players, messages, status, error, publishPosition, sendMessage };
