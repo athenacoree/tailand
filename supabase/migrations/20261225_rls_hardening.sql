@@ -6,6 +6,20 @@ drop policy if exists "Divorce parties may submit claims" on public.divorce_case
 create policy "Only creator may update property metadata" on public.player_properties
 for update to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid());
 
+-- A property starts as 100% owned by its creator. Ownership and contract links
+-- are immutable to client roles; only trusted server-side court/contract flows may change them.
+revoke update on public.player_properties from authenticated;
+grant update (title, region_id) on public.player_properties to authenticated;
+drop policy if exists "Creator registers property" on public.player_properties;
+create policy "Creator registers solely owned property" on public.player_properties
+for insert to authenticated with check (
+  created_by = auth.uid()
+  and jsonb_typeof(ownership) = 'array'
+  and jsonb_array_length(ownership) = 1
+  and ownership->0->>'ownerId' = auth.uid()::text
+  and (ownership->0->>'sharePercent')::numeric = 100
+);
+
 create or replace function public.sign_prenuptial_contract(contract_id uuid)
 returns public.prenuptial_contracts
 language plpgsql
@@ -29,7 +43,7 @@ begin
         ) then 'active' else 'pending' end
       else status
     end
-  where id = contract_id and auth.uid() in (party_a, party_b)
+  where id = contract_id and auth.uid() in (party_a, party_b) and status in ('draft','pending')
   returning * into result;
   if result.id is null then raise exception 'Contract not found or player is not a party'; end if;
   return result;
@@ -99,3 +113,9 @@ with check (
   auth.uid() = party_a and status = 'filed'
   and ruling is null and resolved_at is null and claims = '{}'::jsonb
 );
+
+
+-- Only a trusted backend may issue or apply a court ruling.
+revoke insert, update, delete on public.divorce_cases from authenticated;
+revoke insert, update, delete on public.divorce_case_events from authenticated;
+grant insert on public.divorce_case_events to authenticated;
