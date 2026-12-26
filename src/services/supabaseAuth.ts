@@ -12,6 +12,7 @@ function storeSession(session: GameAuthSession | null) {
   try {
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     else localStorage.removeItem(SESSION_KEY);
+    window.dispatchEvent(new Event('sawasdee-auth-changed'));
   } catch { /* local play remains available */ }
 }
 export function readStoredSession(): GameAuthSession | null {
