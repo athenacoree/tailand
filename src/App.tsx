@@ -23,6 +23,7 @@ import {
   ThailandClockInfo,
 } from './services/thaiWeather';
 import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
+import { prepareGameAvatars, subscribeAvatarPreparation, getAvatarPreparationProgress, AvatarPreparationProgress } from './three/realisticAvatarLoader';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const CityScene3D = lazy(() =>
@@ -91,6 +92,15 @@ type ActiveSheet =
   | LocalSheetKind;
 
 export default function App() {
+  const [avatarsReady, setAvatarsReady] = useState(false);
+  const [avatarProgress, setAvatarProgress] = useState<AvatarPreparationProgress>(getAvatarPreparationProgress());
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+  useEffect(() => {
+    const unsubscribe = subscribeAvatarPreparation(setAvatarProgress);
+    let alive = true;
+    prepareGameAvatars().then(() => { if (alive) setAvatarsReady(true); }).catch(() => { if (alive) setAvatarLoadError(true); });
+    return () => { alive = false; unsubscribe(); };
+  }, []);
   const {
     state,
     notice,
@@ -411,6 +421,29 @@ export default function App() {
                                         ? 'Vida Social y Amigos'
                                         : '';
 
+  if (!avatarsReady && !avatarLoadError) {
+    const percent = Math.max(0, Math.min(100, avatarProgress.percent));
+    const remaining = avatarProgress.total > 0 && avatarProgress.loaded > 0
+      ? Math.max(1, Math.ceil((avatarProgress.total - avatarProgress.loaded) / (avatarProgress.loaded / Math.max(1, performance.now() / 1000))))
+      : null;
+    return (
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6">
+        <div className="w-full max-w-sm rounded-[28px] bg-white p-6 text-center shadow-2xl">
+          <div className="mx-auto mb-4 h-14 w-14 animate-pulse rounded-2xl bg-[#0B6E69] flex items-center justify-center text-2xl text-white">S</div>
+          <h1 className="text-xl font-black text-slate-900">Preparando Sawasdee Life</h1>
+          <p className="mt-2 text-sm text-slate-500">{avatarProgress.current}</p>
+          <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-[#0B6E69] transition-all duration-300" style={{ width: percent + '%' }} />
+          </div>
+          <div className="mt-2 flex justify-between text-xs font-bold text-slate-500"><span>{percent}%</span><span>{remaining ? 'Preparando recursos…' : 'Calculando tiempo…'}</span></div>
+          <p className="mt-4 text-[11px] leading-relaxed text-slate-400">Esta preparación inicial carga los modelos 3D para que los personajes reales aparezcan dentro del mundo. En próximas visitas el navegador puede reutilizar los archivos almacenados en caché.</p>
+        </div>
+      </div>
+    );
+  }
+  if (avatarLoadError) {
+    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-500">Comprueba tu conexión e inténtalo de nuevo.</p><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(false); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch(() => setAvatarLoadError(true)); }}>Reintentar</button></div></div>;
+  }
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
