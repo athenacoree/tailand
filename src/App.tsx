@@ -6,6 +6,8 @@ import type { LocalSheetKind } from './components/LocalThingsSheet';
 import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
 import { SawasdeeOnlinePanel } from './components/SawasdeeOnlinePanel';
+import { MultiplayerPanel } from './components/MultiplayerPanel';
+import { useMultiplayerWorld } from './hooks/useMultiplayerWorld';
 import type { WalkSpeedMode } from './components/SceneControlsHUD';
 import { TravelTransitionOverlay } from './components/TravelTransitionOverlay';
 import { RegionalCityId, THAILAND_CITIES, ThailandCityId } from './data/thailandCities';
@@ -149,6 +151,7 @@ export default function App() {
     }
   });
   const [onlinePanelOpen, setOnlinePanelOpen] = useState(false);
+  const [multiplayerOpen, setMultiplayerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneLoaded, setPhoneLoaded] = useState(false);
   const [policeDispatchId, setPoliceDispatchId] = useState(0);
@@ -170,6 +173,12 @@ export default function App() {
     open: false,
     tab: 'thailand',
   });
+
+  // Shared city channels are active only outdoors; every player keeps a private home/save.
+  const multiplayerWorldKey = activeScene === 'city' || activeScene === 'regional'
+    ? `city:${activeCityId}`
+    : null;
+  const multiplayer = useMultiplayerWorld(multiplayerWorldKey, state.profile.name, state.appearance);
   const openMiniMap = (tab: 'thailand' | 'bangkok' = 'thailand') =>
     setMiniMapState({ open: true, tab: tab === 'bangkok' ? 'city' : 'thailand' });
 
@@ -414,6 +423,23 @@ export default function App() {
         <span>Cuenta</span>
       </button>
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
+      <button type="button" onClick={() => setMultiplayerOpen(true)} className="fixed right-3 top-[58px] z-[60] flex h-9 items-center gap-2 rounded-full border border-white/70 bg-white/90 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md" aria-label="Abrir mundo compartido">
+        <span className={multiplayer.status === 'connected' ? 'h-2 w-2 rounded-full bg-emerald-500' : 'h-2 w-2 rounded-full bg-slate-400'} />
+        <span>Online · {multiplayer.players.length + (multiplayer.session ? 1 : 0)}</span>
+      </button>
+      <MultiplayerPanel
+        open={multiplayerOpen}
+        onClose={() => setMultiplayerOpen(false)}
+        authenticated={!!multiplayer.session}
+        currentUserId={multiplayer.session?.user.id}
+        players={multiplayer.players}
+        messages={multiplayer.messages}
+        status={multiplayer.status}
+        error={multiplayer.error}
+        onSend={multiplayer.sendMessage}
+        onOpenAccount={() => { setMultiplayerOpen(false); setOnlinePanelOpen(true); }}
+        worldLabel={currentCityMeta.nameEs}
+      />
       {/* Strictly mutually exclusive 3D worlds: City, Park, Fairground, and Home NEVER load simultaneously */}
       <div className="fixed inset-0 z-0">
         {activeScene === 'city' ? (
@@ -439,6 +465,8 @@ export default function App() {
               policeDispatchId={policeDispatchId}
               policeDismissId={policeDismissId}
               onOpenMiniMap={openMiniMap}
+              remotePlayers={multiplayer.players}
+              onPlayerPosition={multiplayer.publishPosition}
             />
           </Suspense>
         ) : activeScene === 'regional' && activeCityId !== 'bangkok' ? (
