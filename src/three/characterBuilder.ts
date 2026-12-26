@@ -1229,6 +1229,12 @@ export function animateSelfiePose(
   applyHandPose(char, handPose, elapsed, delta, 'left');
 }
 
+/** Smooth shortest-path yaw interpolation, including the -PI / PI boundary. */
+export function dampAngle(current: number, target: number, lambda: number, delta: number): number {
+  const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + difference * (1 - Math.exp(-Math.max(0, lambda) * Math.max(0, delta)));
+}
+
 function transitionRealisticLocomotion(char: ArticulatedCharacter, mode: 'idle' | 'walk' | 'run', speed = 1.6) {
   const next = mode === 'run' ? (char.realisticRunAction ?? char.realisticWalkAction) : char.realisticWalkAction;
   if (mode === 'idle') {
