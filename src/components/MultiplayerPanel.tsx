@@ -13,8 +13,9 @@ interface Props {
   onSend: (message: string) => Promise<void>;
   onOpenAccount: () => void;
   worldLabel: string;
+  currentUserId?: string;
 }
-export function MultiplayerPanel({ open, onClose, authenticated, players, messages, status, error, onSend, onOpenAccount, worldLabel }: Props) {
+export function MultiplayerPanel({ open, onClose, authenticated, players, messages, status, error, onSend, onOpenAccount, worldLabel, currentUserId }: Props) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +42,7 @@ export function MultiplayerPanel({ open, onClose, authenticated, players, messag
             <div className="border-b border-slate-100 px-4 py-2"><div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-slate-700"><Users className="h-3.5 w-3.5 text-teal-700" /> Jugadores conectados ({players.length + 1})</div><div className="flex gap-2 overflow-x-auto pb-1"><span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-semibold text-teal-800">Tú</span>{players.map(p => <span key={p.userId} className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">{p.name}</span>)}</div></div>
             <div className="min-h-32 flex-1 space-y-2 overflow-y-auto px-4 py-3">
               {messages.length === 0 && <p className="py-8 text-center text-xs text-slate-400">Todavía no hay mensajes en esta zona.</p>}
-              {messages.map(m => <div key={m.id} className={m.user_id === 'self' ? 'ml-8 rounded-2xl bg-teal-50 p-2.5' : 'mr-8 rounded-2xl bg-slate-100 p-2.5'}><div className="mb-0.5 flex justify-between gap-2"><span className="text-[10px] font-bold text-slate-700">{m.player_name}</span><span className="text-[9px] text-slate-400">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><p className="break-words text-xs text-slate-700">{m.body}</p></div>)}
+              {messages.map(m => <div key={m.id} className={m.user_id === currentUserId ? 'ml-8 rounded-2xl bg-teal-50 p-2.5' : 'mr-8 rounded-2xl bg-slate-100 p-2.5'}><div className="mb-0.5 flex justify-between gap-2"><span className="text-[10px] font-bold text-slate-700">{m.player_name}</span><span className="text-[9px] text-slate-400">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div><p className="break-words text-xs text-slate-700">{m.body}</p></div>)}
               <div ref={bottomRef} />
             </div>
             {(error || status === 'error') && <p className="px-4 pb-2 text-[10px] text-rose-600">{error || 'Conexión interrumpida.'}</p>}
