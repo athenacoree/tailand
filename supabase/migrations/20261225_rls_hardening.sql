@@ -30,30 +30,36 @@ returns public.prenuptial_contracts
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $
 declare
   result public.prenuptial_contracts;
+  next_signatures uuid[];
+  share_a numeric;
+  share_b numeric;
 begin
-  update public.prenuptial_contracts
-  set signatures = case
-      when auth.uid() = any(signatures) then signatures
-      else array_append(signatures, auth.uid())
-    end,
-    status = case
-      when auth.uid() = party_a or auth.uid() = party_b then
-        case when (
-          (party_a = any(case when auth.uid() = party_a then array_append(signatures, auth.uid()) else signatures end))
-          and
-          (party_b = any(case when auth.uid() = party_b then array_append(signatures, auth.uid()) else signatures end))
-        ) then 'active' else 'pending' end
-      else status
-    end
-  where id = contract_id and auth.uid() in (party_a, party_b) and status in ('draft','pending')
-  returning * into result;
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into result from public.prenuptial_contracts
+  where id = contract_id and auth.uid() in (party_a, party_b)
+    and status in ('draft','pending')
+  for update;
   if result.id is null then raise exception 'Contract not found or player is not a party'; end if;
+  share_a := coalesce((result.terms->>'property_share_party_a')::numeric, 50);
+  share_b := coalesce((result.terms->>'property_share_party_b')::numeric, 50);
+  if share_a < 0 or share_a > 100 or share_b < 0 or share_b > 100
+    or abs(share_a + share_b - 100) > 0.001 then
+    raise exception 'Prenup property shares must be valid and total 100 percent';
+  end if;
+  next_signatures := case when auth.uid() = any(result.signatures)
+    then result.signatures else array_append(result.signatures, auth.uid()) end;
+  update public.prenuptial_contracts
+  set signatures = next_signatures,
+      status = case when result.party_a = any(next_signatures)
+        and result.party_b = any(next_signatures) then 'active' else 'pending' end
+  where id = contract_id
+  returning * into result;
   return result;
 end;
-$$;
+$;
 revoke all on function public.sign_prenuptial_contract(uuid) from public;
 grant execute on function public.sign_prenuptial_contract(uuid) to authenticated;
 
