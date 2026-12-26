@@ -43,7 +43,11 @@ export async function prepareGameAvatars(): Promise<void> {
   publishProgress({ loaded, total, percent: 0, current: 'Preparando avatares…' });
   for (const id of ids) {
     publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: id === 'male' ? 'Cargando avatar masculino…' : 'Cargando avatar femenino…' });
-    const completedBefore = loaded;\n    const gltf = await loadSource(id, (bytes) => {\n      const currentLoaded = Math.min(total, completedBefore + bytes);\n      publishProgress({ loaded: currentLoaded, total, percent: Math.min(99, Math.round(currentLoaded / total * 100)), current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…' });\n    });
+    const completedBefore = loaded;
+    const gltf = await loadSource(id, (bytes) => {
+      const currentLoaded = Math.min(total, completedBefore + bytes);
+      publishProgress({ loaded: currentLoaded, total, percent: Math.min(99, Math.round(currentLoaded / total * 100)), current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…' });
+    });
     loadedSources.set(id, gltf);
     loaded += sizes[id];
     publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: 'Finalizando modelos…' });
