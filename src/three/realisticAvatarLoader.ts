@@ -58,7 +58,9 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
   const gltf = loadedSources.get(id);
   if (!gltf) return null;
   const root = clone(gltf.scene) as THREE.Group;
+  root.visible = true;
   root.traverse((object) => {
+    object.visible = true;
     if (object instanceof THREE.Mesh) {
       object.geometry = object.geometry.clone();
       object.material = Array.isArray(object.material)
@@ -66,6 +68,10 @@ export function createPreparedAvatar(id: RealisticAvatarId): THREE.Group | null 
         : object.material.clone();
       object.castShadow = true;
       object.receiveShadow = true;
+      // Rigged GLB bounds can be incomplete before the first skeleton update.
+      // Disable frustum culling so the avatar cannot disappear from the world
+      // while Three.js is still calculating its animated bounds.
+      object.frustumCulled = false;
     }
   });
   root.userData.animationClips = gltf.animations;
