@@ -13,6 +13,13 @@ export interface WorldPlayer {
   rotation: number;
   worldKey: string;
 }
+export interface WorldCallSignal {
+  fromUserId: string;
+  toUserId: string;
+  fromName: string;
+  kind: 'offer' | 'answer' | 'ice' | 'hangup' | 'reject';
+  data?: Record<string, unknown>;
+}
 export interface WorldMessage {
   id: string;
   world_key: string;
@@ -24,6 +31,7 @@ export interface WorldMessage {
 interface Callbacks {
   onPlayers: (players: WorldPlayer[]) => void;
   onMessage: (message: WorldMessage) => void;
+  onCallSignal: (signal: WorldCallSignal) => void;
   onStatus: (status: 'connecting' | 'connected' | 'disconnected' | 'error', error?: string) => void;
 }
 type PhoenixFrame = [string | null, string | null, string, string, Record<string, unknown>];
@@ -144,6 +152,7 @@ export class WorldRealtimeConnection {
         this.emitPlayers();
       }
       if ((payload as any)?.event === 'chat_message' && data.message) this.callbacks.onMessage(data.message as WorldMessage);
+      if ((payload as any)?.event === 'call_signal' && data.signal && data.signal.toUserId === this.session.user.id) this.callbacks.onCallSignal(data.signal as WorldCallSignal);
     }
   }
   private upsertPresence(meta: any) {
@@ -178,6 +187,10 @@ export class WorldRealtimeConnection {
   publishChat(message: WorldMessage) {
     if (!this.joined) return;
     this.send('broadcast', { type: 'broadcast', event: 'chat_message', payload: { message } });
+  }
+  publishCallSignal(signal: WorldCallSignal) {
+    if (!this.joined) throw new Error('No estás conectado al mundo online.');
+    this.send('broadcast', { type: 'broadcast', event: 'call_signal', payload: { signal } });
   }
   close() {
     this.closed = true;
