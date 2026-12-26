@@ -43,7 +43,7 @@ export async function prepareGameAvatars(): Promise<void> {
   publishProgress({ loaded, total, percent: 0, current: 'Preparando avatares…' });
   for (const id of ids) {
     publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: id === 'male' ? 'Cargando avatar masculino…' : 'Cargando avatar femenino…' });
-    const gltf = await loadSource(id);
+    const completedBefore = loaded;\n    const gltf = await loadSource(id, (bytes) => {\n      const currentLoaded = Math.min(total, completedBefore + bytes);\n      publishProgress({ loaded: currentLoaded, total, percent: Math.min(99, Math.round(currentLoaded / total * 100)), current: id === 'male' ? 'Descargando avatar masculino…' : 'Descargando avatar femenino…' });\n    });
     loadedSources.set(id, gltf);
     loaded += sizes[id];
     publishProgress({ loaded, total, percent: Math.round(loaded / total * 100), current: 'Finalizando modelos…' });
@@ -78,7 +78,7 @@ function loadSource(id: RealisticAvatarId): Promise<GLTF> {
   const cached = sourceCache.get(id);
   if (cached) return cached;
 
-  const request = loader.loadAsync(MODEL_URLS[id]).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
+  const request = loader.loadAsync(MODEL_URLS[id], (event) => onProgress?.(event.loaded)).then((gltf) => { loadedSources.set(id, gltf); return gltf; }).catch((error: unknown) => {
     // A failed request must not poison the cache; a later retry can succeed.
     sourceCache.delete(id);
     throw error;
