@@ -51,6 +51,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
   }, [session, playerName]);
 
   const makePeer = useCallback(async (peer: { userId: string; name: string }) => {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Las llamadas necesitan HTTPS y permiso para usar el micrófono.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     localStreamRef.current = stream;
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
@@ -93,8 +94,8 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
         }
       } else if (signal.kind === 'ice') {
         const candidate = signal.data?.candidate as RTCIceCandidateInit | undefined;
-        if (peerRef.current && candidate) {
-          if (peerRef.current.remoteDescription) await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+        if (candidate) {
+          if (peerRef.current?.remoteDescription) await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
           else pendingIceRef.current.push(candidate);
         }
       } else if (signal.kind === 'hangup' || signal.kind === 'reject') {
