@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
-import { getValidSession, readStoredSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
+import { readStoredSession, type GameAuthSession } from '../services/supabaseAuth';
 import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
@@ -102,20 +102,6 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       closePeer();
     }
   }, [closePeer, sendSignal]);
-
-  const connectAsGuest = useCallback(async () => {
-    try {
-      setError('');
-      const existing = await getValidSession();
-      const active = existing || await signInAnonymously();
-      setSession(active);
-      return active;
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'No se pudo conectar como invitado. Comprueba la configuración de Supabase.';
-      setError(message);
-      throw cause;
-    }
-  }, []);
 
   useEffect(() => {
     // Solo lee la sesión local al iniciar. No contacta Supabase hasta que el jugador
@@ -232,5 +218,5 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     closePeer();
   }, [sendSignal, closePeer]);
 
-  return { session, players, messages, directMessages, status, error, connectAsGuest, publishPosition, sendMessage, sendPrivateMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
+  return { session, players, messages, directMessages, status, error, publishPosition, sendMessage, sendPrivateMessage, startCall, callState, callPeerName, incomingCall, remoteStream, acceptCall, rejectCall, endCall };
 }
