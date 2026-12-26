@@ -14,8 +14,7 @@ import {
   Home,
   Landmark,
   MoreHorizontal,
-  MonitorHorizontal,
-  MonitorVertical,
+  MoreVertical,
   Shirt,
   Sparkles,
   Store,
@@ -170,10 +169,10 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
             <span>Orientación</span>
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => onChangeDockPosition('bottom')} aria-label="Barra horizontal" aria-pressed={dockPosition === 'bottom'} className={`flex h-7 items-center gap-1 rounded-full px-2 ${dockPosition === 'bottom' ? 'bg-[#0B6E69] text-white' : 'float-bubble'}`}>
-                <MonitorHorizontal className="h-3.5 w-3.5" /><span>Horizontal</span>
+                <MoreHorizontal className="h-3.5 w-3.5" /><span>Horizontal</span>
               </button>
               <button type="button" onClick={() => onChangeDockPosition('left')} aria-label="Barra vertical" aria-pressed={dockPosition === 'left'} className={`flex h-7 items-center gap-1 rounded-full px-2 ${dockPosition === 'left' ? 'bg-[#0B6E69] text-white' : 'float-bubble'}`}>
-                <MonitorVertical className="h-3.5 w-3.5" /><span>Vertical</span>
+                <MoreVertical className="h-3.5 w-3.5" /><span>Vertical</span>
               </button>
             </div>
           </div>
