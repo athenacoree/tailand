@@ -35,9 +35,6 @@ const StoreScene3D = lazy(() => import('./components/StoreScene3D'));
 const RestaurantScene3D = lazy(() => import('./components/RestaurantScene3D'));
 const UniversityCampusScene3D = lazy(() => import('./components/UniversityCampusScene3D'));
 const RegionalCityScene3D = lazy(() => import('./components/RegionalCityScene3D'));
-const WelcomeCreatorScreen = lazy(() =>
-  import('./components/WelcomeCreatorScreen').then((m) => ({ default: m.WelcomeCreatorScreen }))
-);
 
 // Lazy-loaded UI views, modals & phone so only what you open downloads
 const OverviewView = lazy(() =>
@@ -127,7 +124,6 @@ export default function App() {
     buyNeighborhoodHome,
     buyStoreItem,
     resetLife,
-    completeAccountSetup,
     exportSave,
     importSave,
     updateDockPrefs,
@@ -145,13 +141,6 @@ export default function App() {
   const [resourceDownloadsOpen, setResourceDownloadsOpen] = useState(false);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
-  const [showAccountCreator, setShowAccountCreator] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('sawasdee_account_created_v1') !== '1';
-    } catch {
-      return false;
-    }
-  });
   const [onlinePanelOpen, setOnlinePanelOpen] = useState(false);
   const [multiplayerOpen, setMultiplayerOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -1037,37 +1026,6 @@ export default function App() {
         />
       )}
 
-      {showAccountCreator && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-white text-sm font-semibold text-[#0B6E69]">
-              Cargando creador de avatar 3D…
-            </div>
-          }
-        >
-          <WelcomeCreatorScreen
-            initialName={state.profile.name}
-            initialAge={state.profile.age}
-            initialUsername={state.profile.username}
-            initialEmail={state.profile.email}
-            initialAppearance={state.appearance}
-            onComplete={async (payload) => {
-              try {
-                await completeAccountSetup(payload);
-                setShowAccountCreator(false);
-              } catch (error) {
-                window.alert(error instanceof Error ? error.message : 'No se pudo guardar la cuenta. Comprueba tu conexión e inténtalo otra vez.');
-              }
-            }}
-            onSkip={
-              typeof window !== 'undefined' &&
-              window.localStorage.getItem('sawasdee_account_created_v1') === '1'
-                ? () => setShowAccountCreator(false)
-                : undefined
-            }
-          />
-        </Suspense>
-      )}
     </div>
   );
 }
