@@ -142,3 +142,15 @@ grant select on public.divorce_case_events to authenticated;
 -- Prenup changes are performed only through the validated signing RPC.
 revoke update, delete on public.prenuptial_contracts from public, anon, authenticated;
 grant select, insert on public.prenuptial_contracts to authenticated;
+
+-- Minimize Data API grants: only authenticated players get the operations covered by RLS.
+revoke all on public.game_profiles, public.game_saves, public.social_relationships,
+  public.prenuptial_contracts, public.player_properties, public.divorce_cases,
+  public.divorce_case_events from public, anon, authenticated;
+grant select, insert, update on public.game_profiles to authenticated;
+grant select, insert, update on public.game_saves to authenticated;
+grant select, insert on public.social_relationships to authenticated;
+grant select, insert on public.prenuptial_contracts to authenticated;
+grant select, insert on public.player_properties to authenticated;
+grant update (title, region_id) on public.player_properties to authenticated;
+grant select on public.divorce_cases, public.divorce_case_events to authenticated;
