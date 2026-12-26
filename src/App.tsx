@@ -684,7 +684,7 @@ export default function App() {
         ))}
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <button type="button" onClick={restAtHome} className="rounded-lg bg-[#0B6E69] px-2 py-1.5 text-[10px] font-semibold text-white">Descansar</button>
-          <button type="button" onClick={sleepAtHome} className="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-semibold text-white">Dormir</button>
+          <button type="button" onClick={sleepAtHome} className="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-semibold text-white">Siesta</button>
         </div>
       </div>
 
