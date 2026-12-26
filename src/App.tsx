@@ -95,12 +95,12 @@ type ActiveSheet =
 export default function App() {
   const [avatarsReady, setAvatarsReady] = useState(false);
   const [avatarProgress, setAvatarProgress] = useState<AvatarPreparationProgress>(getAvatarPreparationProgress());
-  const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState<string | null>(null);
   const [avatarLoadStartedAt] = useState(() => Date.now());
   useEffect(() => {
     const unsubscribe = subscribeAvatarPreparation(setAvatarProgress);
     let alive = true;
-    prepareGameAvatars().then(() => { if (alive) setAvatarsReady(true); }).catch(() => { if (alive) setAvatarLoadError(true); });
+    prepareGameAvatars().then(() => { if (alive) setAvatarsReady(true); }).catch((error: unknown) => { if (alive) setAvatarLoadError(error instanceof Error ? error.message : String(error)); });
     return () => { alive = false; unsubscribe(); };
   }, []);
   const {
@@ -444,7 +444,7 @@ export default function App() {
     );
   }
   if (avatarLoadError) {
-    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-500">Comprueba tu conexión e inténtalo de nuevo.</p><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(false); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch(() => setAvatarLoadError(true)); }}>Reintentar</button></div></div>;
+    return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6"><div className="max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl"><h1 className="text-lg font-bold text-slate-900">No se pudieron cargar los modelos</h1><p className="mt-2 text-sm text-slate-600">El juego no pudo descargar uno de los archivos 3D. Este es el error técnico:</p><pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-[11px] text-slate-700">{avatarLoadError}</pre><button className="mt-4 rounded-xl bg-[#0B6E69] px-5 py-3 text-sm font-bold text-white" onClick={() => { setAvatarLoadError(null); setAvatarProgress({ loaded: 0, total: 0, percent: 0, current: 'Reintentando…' }); prepareGameAvatars().then(() => setAvatarsReady(true)).catch((error: unknown) => setAvatarLoadError(error instanceof Error ? error.message : String(error))); }}>Reintentar</button></div></div>;
   }
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
