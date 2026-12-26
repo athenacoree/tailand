@@ -6,6 +6,7 @@ import { HeaderBar } from './components/HeaderBar';
 import type { LocalSheetKind } from './components/LocalThingsSheet';
 import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
+import { PWAUpdateNotice } from './components/PWAUpdateNotice';
 import { SawasdeeOnlinePanel } from './components/SawasdeeOnlinePanel';
 import { MultiplayerPanel } from './components/MultiplayerPanel';
 import { useMultiplayerWorld } from './hooks/useMultiplayerWorld';
@@ -448,6 +449,7 @@ export default function App() {
   }
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
+      <PWAUpdateNotice />
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
       <MultiplayerPanel
         open={multiplayerOpen || !!multiplayer.incomingCall || multiplayer.callState !== 'idle'}
