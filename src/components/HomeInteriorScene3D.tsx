@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OUTFITS } from '../data/worldMeta';
 import {
+  dampAngle,
   animateCharacterIdle,
   animateCharacterWalk,
   animatePlayerMarker,
@@ -888,12 +889,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
           );
           pGroup.position.x = safe.x;
           pGroup.position.z = safe.z;
-          pGroup.rotation.y = THREE.MathUtils.damp(
-            pGroup.rotation.y,
-            Math.atan2(_dir.x, _dir.z),
-            9,
-            delta
-          );
+          pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
           animateCharacterWalk(interior.player, delta, moveRate);
         } else if (moveTargetRef.current) {
           _dir.subVectors(moveTargetRef.current, pGroup.position);
@@ -909,12 +905,7 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             );
             pGroup.position.x = safe.x;
             pGroup.position.z = safe.z;
-            pGroup.rotation.y = THREE.MathUtils.damp(
-              pGroup.rotation.y,
-              Math.atan2(_dir.x, _dir.z),
-              9,
-              delta
-            );
+            pGroup.rotation.y = dampAngle(pGroup.rotation.y, Math.atan2(_dir.x, _dir.z), 9, delta);
             animateCharacterWalk(interior.player, delta, moveRate);
           } else {
             moveTargetRef.current = null;
