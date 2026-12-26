@@ -4,7 +4,7 @@ import { getValidSession, type GameAuthSession } from '../services/supabaseAuth'
 import { fetchWorldMessages, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
-export function useMultiplayerWorld(worldKey: string | null, playerName: string, appearance: CharacterAppearance) {
+export function useMultiplayerWorld(worldKey: string | null, playerName: string, appearance: CharacterAppearance, visibleInCity: boolean) {
   const [session, setSession] = useState<GameAuthSession | null>(null);
   const [players, setPlayers] = useState<WorldPlayer[]>([]);
   const [messages, setMessages] = useState<WorldMessage[]>([]);
@@ -129,7 +129,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     setError('');
     setMessages([]);
     fetchWorldMessages(worldKey, session).then(rows => { if (alive) setMessages(rows); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar el chat.'); });
-    const connection = new WorldRealtimeConnection(worldKey, session, playerName, appearance, {
+    const connection = new WorldRealtimeConnection(worldKey, session, playerName, appearance, visibleInCity, {
       onPlayers: next => { if (alive) setPlayers(next); },
       onMessage: message => { if (alive) setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-60)); },
       onCallSignal: signal => { if (alive) void handleCallSignal(signal); },
@@ -142,7 +142,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       if (connectionRef.current === connection) connectionRef.current = null;
       closePeer();
     };
-  }, [worldKey, session?.user.id, session?.access_token, playerName, appearance, handleCallSignal, closePeer]);
+  }, [worldKey, session?.user.id, session?.access_token, playerName, appearance, visibleInCity, handleCallSignal, closePeer]);
 
   const publishPosition = useCallback((x: number, z: number, rotation: number) => {
     connectionRef.current?.publishPosition(x, z, rotation);
