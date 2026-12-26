@@ -56,7 +56,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,glb}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,glb,webmanifest}'],
           maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
           navigateFallback: null,
           runtimeCaching: [
@@ -119,7 +119,7 @@ export default defineConfig(() => {
           if (error) return;
           const distDir = path.resolve(import.meta.dirname, 'dist');
           const packageJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as {version?: string};
-          const included = /\.(js|css|html|ico|png|svg|jpe?g|webp|woff2?|glb)$/i;
+          const included = /\.(js|css|html|ico|png|svg|jpe?g|webp|woff2?|glb|webmanifest)$/i;
           const walk = (directory: string): string[] => fs.readdirSync(directory, {withFileTypes: true}).flatMap((entry) => {
             const fullPath = path.join(directory, entry.name);
             return entry.isDirectory() ? walk(fullPath) : [fullPath];
@@ -134,9 +134,11 @@ export default defineConfig(() => {
                 hash: createHash('sha256').update(bytes).digest('hex'),
               };
             });
+          const buildId = process.env.GITHUB_SHA?.slice(0, 7) ?? String(Date.now());
+          const releaseVersion = `${packageJson.version ?? '0.1.0'}+${buildId}`;
           fs.writeFileSync(
             path.join(distDir, 'release-manifest.json'),
-            JSON.stringify({version: packageJson.version ?? '0.1.0', assets}),
+            JSON.stringify({version: releaseVersion, assets}),
           );
         },
       },
