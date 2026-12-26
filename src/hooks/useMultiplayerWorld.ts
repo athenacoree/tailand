@@ -21,6 +21,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
   const localStreamRef = useRef<MediaStream | null>(null);
   const remotePeerRef = useRef<{ userId: string; name: string } | null>(null);
   const pendingOfferRef = useRef<WorldCallSignal | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
 
   const closePeer = useCallback(() => {
     peerRef.current?.close();
@@ -33,6 +34,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     setCallPeerName('');
     remotePeerRef.current = null;
     pendingOfferRef.current = null;
+    pendingIceRef.current = [];
   }, []);
 
   const sendSignal = useCallback((toUserId: string, toName: string, kind: WorldCallSignal['kind'], data?: Record<string, unknown>) => {
@@ -86,11 +88,15 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
         const description = signal.data?.description as RTCSessionDescriptionInit | undefined;
         if (peerRef.current && description) {
           await peerRef.current.setRemoteDescription(new RTCSessionDescription(description));
+          for (const candidate of pendingIceRef.current.splice(0)) await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
           setCallState('connecting');
         }
       } else if (signal.kind === 'ice') {
         const candidate = signal.data?.candidate as RTCIceCandidateInit | undefined;
-        if (peerRef.current && candidate) await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+        if (peerRef.current && candidate) {
+          if (peerRef.current.remoteDescription) await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+          else pendingIceRef.current.push(candidate);
+        }
       } else if (signal.kind === 'hangup' || signal.kind === 'reject') {
         closePeer();
       }
@@ -181,6 +187,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       const description = offer.data?.description as RTCSessionDescriptionInit | undefined;
       if (!description) throw new Error('La invitación de llamada no es válida.');
       await pc.setRemoteDescription(new RTCSessionDescription(description));
+      for (const candidate of pendingIceRef.current.splice(0)) await pc.addIceCandidate(new RTCIceCandidate(candidate));
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       sendSignal(peer.userId, peer.name, 'answer', { description: pc.localDescription?.toJSON() });
