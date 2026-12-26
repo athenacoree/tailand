@@ -11,6 +11,7 @@ interface Props {
 type ContractRow = { id: string; party_a: string; party_b: string; terms: Record<string, unknown>; status: string; signatures: string[]; created_at: string };
 type PropertyRow = { id: string; title: string; region_id: string; contract_id: string | null; ownership: Array<{ ownerId: string; sharePercent: number }> };
 type CaseRow = { id: string; party_a: string; party_b: string; contract_id: string | null; disputed_property_ids: string[]; status: string; filed_at: string };
+type CaseEventRow = { id: string; case_id: string; actor_id: string | null; event_type: string; details: { text?: string } | null; created_at: string };
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-600';
 const buttonClass = 'rounded-xl bg-[#0B6E69] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50';
 export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props) {
@@ -23,6 +24,7 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [properties, setProperties] = useState<PropertyRow[]>([]);
   const [cases, setCases] = useState<CaseRow[]>([]);
+  const [caseEvents, setCaseEvents] = useState<CaseEventRow[]>([]);
   const [partnerId, setPartnerId] = useState('');
   const [propertyTitle, setPropertyTitle] = useState('');
   const [propertyRegion, setPropertyRegion] = useState(gameState.currentRegion);
@@ -42,14 +44,16 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
   }, []);
 
   const loadRecords = async (active: GameAuthSession) => {
-    const [contractRows, propertyRows, caseRows] = await Promise.all([
+    const [contractRows, propertyRows, caseRows, eventRows] = await Promise.all([
       gameRest('prenuptial_contracts?select=id,party_a,party_b,terms,status,signatures,created_at&order=created_at.desc', active),
       gameRest('player_properties?select=id,title,region_id,contract_id,ownership&order=created_at.desc', active),
       gameRest('divorce_cases?select=id,party_a,party_b,contract_id,disputed_property_ids,status,filed_at&order=filed_at.desc', active),
+      gameRest('divorce_case_events?select=id,case_id,actor_id,event_type,details,created_at&order=created_at.asc', active),
     ]);
     setContracts(contractRows || []);
     setProperties(propertyRows || []);
     setCases(caseRows || []);
+    setCaseEvents(eventRows || []);
   };
   useEffect(() => {
     if (!session) return;
@@ -140,6 +144,13 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
     const created = await gameRest('rpc/file_divorce_case', active, { method: 'POST', body: JSON.stringify({ other_party_id: other, prenup_id: caseContractId || null, property_ids: selectedPropertyIds }) });
     await loadRecords(active); setSelectedCase(created); setMessage('Disputa presentada. El expediente conserva las participaciones actuales; ninguna parte puede retirar unilateralmente la propiedad.');
   });
+  const requestReview = () => withBusy(async () => {
+    const active = await getValidSession();
+    if (!active) throw new Error('Inicia sesión primero.');
+    if (!selectedCase) throw new Error('Selecciona un expediente.');
+    await gameRest('rpc/request_divorce_review', active, { method: 'POST', body: JSON.stringify({ case_id: selectedCase }) });
+    await loadRecords(active); setMessage('Expediente enviado a revisión judicial. Las propiedades siguen con sus participaciones actuales.');
+  });
   const submitClaim = () => withBusy(async () => {
     const active = await getValidSession();
     if (!active) throw new Error('Inicia sesión primero.');
@@ -176,9 +187,11 @@ export function SawasdeeOnlinePanel({ gameState, onImportSave, onClose }: Props)
         {tab === 'court' && (
           <div className="space-y-3">
             {!session ? <p className="text-sm text-slate-600">Inicia sesión para presentar una disputa de propiedad.</p> : <>
-              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Gavel size={16}/>Presentar disputa</h3><p className="mb-2 text-xs text-slate-500">El juzgado registra el desacuerdo y conserva la propiedad bloqueada. El expediente registra reclamaciones y conserva las participaciones existentes. La sentencia requiere revisión judicial del sistema.</p><input className={fieldClass} placeholder="UUID de la otra parte" value={casePartnerId} onChange={e=>setCasePartnerId(e.target.value)}/><select className={`${fieldClass} mt-2`} value={caseContractId} onChange={e=>setCaseContractId(e.target.value)}><option value="">Sin contrato</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.id.slice(0,8)} · {c.status}</option>)}</select><label className="mt-2 block text-xs font-semibold text-slate-600">Propiedades compartidas en disputa (opcional)<select multiple className={`${fieldClass} mt-1 min-h-20`} value={selectedPropertyIds} onChange={e=>setSelectedPropertyIds(Array.from(e.target.selectedOptions).map(o=>o.value))}>{properties.filter(p=>p.ownership?.length>1).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={fileCase}>Abrir expediente</button></div>
+              <div className="rounded-2xl bg-white p-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Gavel size={16}/>Presentar disputa</h3><p className="mb-2 text-xs text-slate-500">El juzgado registra el desacuerdo y conserva la propiedad bloqueada. El expediente registra reclamaciones y conserva las participaciones existentes. La sentencia requiere revisión judicial del sistema.</p><input className={fieldClass} placeholder="UUID de la otra parte" value={casePartnerId} onChange={e=>setCasePartnerId(e.target.value)}/><select className={`${fieldClass} mt-2`} value={caseContractId} onChange={e=>setCaseContractId(e.target.value)}><option value="">Sin contrato</option>{contracts.filter(c=>c.status==='active'||c.status==='disputed').map(c=><option key={c.id} value={c.id}>{c.id.slice(0,8)} · {c.status}</option>)}</select><label className="mt-2 block text-xs font-semibold text-slate-600">Propiedades compartidas en disputa (opcional)<select multiple className={`${fieldClass} mt-1 min-h-20`} value={selectedPropertyIds} onChange={e=>setSelectedPropertyIds(Array.from(e.target.selectedOptions).map(o=>o.value))}>{properties.filter(p=>p.ownership?.length>1).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><button className={`${buttonClass} mt-2 w-full`} disabled={busy} onClick={fileCase}>Abrir expediente</button></div>
               <div className="space-y-2"><h3 className="text-sm font-bold text-slate-800">Expedientes</h3>{cases.map(c=><button key={c.id} onClick={()=>setSelectedCase(c.id)} className={`w-full rounded-xl border p-3 text-left text-xs ${selectedCase===c.id?'border-teal-500 bg-teal-50':'border-slate-200 bg-white'}`}><b>{c.status==='filed'?'Presentado':c.status}</b><p className="break-all text-slate-500">{c.id}</p></button>)}</div>
+              {selectedCase && <div className="rounded-xl border border-slate-200 bg-white p-3"><h4 className="mb-2 text-xs font-bold text-slate-800">Historial del expediente</h4>{caseEvents.filter(ev=>ev.case_id===selectedCase).length===0?<p className="text-xs text-slate-500">Sin movimientos todavía.</p>:caseEvents.filter(ev=>ev.case_id===selectedCase).map(ev=><div key={ev.id} className="border-t border-slate-100 py-2 text-xs"><b>{ev.event_type==='claim_submitted'?'Reclamación':ev.event_type==='case_filed'?'Demanda presentada':ev.event_type==='review_requested'?'Enviada a revisión':ev.event_type}</b><p className="mt-1 text-slate-600">{ev.details?.text || 'Movimiento registrado en el expediente.'}</p></div>)}</div>}
               <textarea className={fieldClass} rows={3} placeholder="Escribe tu reclamación para el expediente…" value={claimText} onChange={e=>setClaimText(e.target.value)}/><button className={buttonClass} disabled={busy||!selectedCase} onClick={submitClaim}>Añadir reclamación</button>
+              {selectedCase && cases.find(c=>c.id===selectedCase)?.status!=='court_review' && <button className="w-full rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900" disabled={busy||!caseEvents.some(ev=>ev.case_id===selectedCase&&ev.event_type==='claim_submitted'&&ev.actor_id===session?.user.id)||!cases.find(c=>c.id===selectedCase)||!caseEvents.some(ev=>ev.case_id===selectedCase&&ev.event_type==='claim_submitted'&&ev.actor_id!==session?.user.id)} onClick={requestReview}>Solicitar revisión judicial (requiere reclamaciones de ambas partes)</button>}
             </>}
           </div>
         )}
