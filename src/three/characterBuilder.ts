@@ -933,8 +933,9 @@ export function buildCompositeCharacter(
     character.realisticRoot = realisticRoot;
     const mixer = new THREE.AnimationMixer(realisticRoot);
     character.realisticMixer = mixer;
-    const clips = (realisticRoot as THREE.Group & { userData: { clips?: THREE.AnimationClip[] } }).userData.clips;
-    if (clips?.length) mixer.clipAction(clips[0]).play();
+    const clips = realisticRoot.userData.animationClips as THREE.AnimationClip[] | undefined;
+    const walkClip = clips?.find((clip) => /walk/i.test(clip.name)) ?? clips?.[0];
+    if (walkClip) mixer.clipAction(walkClip).play();
   }
   syncCharacterAppearance(character, appearance);
   return character;
