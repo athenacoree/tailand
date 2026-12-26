@@ -48,36 +48,15 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    if (lastGenderRef.current !== appearance.gender) {
-      const token = ++realisticLoadToken.current;
-      const previousRealistic = realisticRef.current;
-      if (previousRealistic) {
-        scene.remove(previousRealistic.root);
-        previousRealistic.stop();
-        realisticRef.current = null;
-      }
-      loadRealisticAvatar(appearance.gender === 'female' ? 'female' : 'male')
-        .then((loaded) => {
-          if (token !== realisticLoadToken.current || sceneRef.current !== scene) {
-            loaded.stop();
-            return;
-          }
-          const bounds = new THREE.Box3().setFromObject(loaded.root);
-          const size = bounds.getSize(new THREE.Vector3());
-          const center = bounds.getCenter(new THREE.Vector3());
-          const scale = size.y > 0 ? 1.9 / size.y : 1;
-          loaded.root.scale.setScalar(scale);
-          loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-          if (charRef.current) charRef.current.group.visible = false;
-          scene.add(loaded.root);
-          realisticRef.current = loaded;
-        })
-        .catch(() => {
-          // Keep the procedural avatar visible if the external model cannot load.
-        });
-  
+
     if (lastGenderRef.current !== appearance.gender) {
       lastGenderRef.current = appearance.gender;
+      const token = ++realisticLoadToken.current;
+      if (realisticRef.current) {
+        scene.remove(realisticRef.current.root);
+        realisticRef.current.stop();
+        realisticRef.current = null;
+      }
       if (charRef.current) {
         scene.remove(charRef.current.group);
         charRef.current.group.traverse((obj) => {
@@ -92,6 +71,26 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = ({
       if (displayName) setCharacterNameLabel(next, displayName);
       scene.add(next.group);
       charRef.current = next;
+
+      loadRealisticAvatar(appearance.gender === 'female' ? 'female' : 'male')
+        .then((loaded) => {
+          if (token !== realisticLoadToken.current || sceneRef.current !== scene) {
+            loaded.stop();
+            return;
+          }
+          const bounds = new THREE.Box3().setFromObject(loaded.root);
+          const size = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const scale = size.y > 0 ? 1.9 / size.y : 1;
+          loaded.root.scale.setScalar(scale);
+          loaded.root.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+          next.group.visible = false;
+          scene.add(loaded.root);
+          realisticRef.current = loaded;
+        })
+        .catch(() => {
+          // Keep the procedural avatar visible if the external model cannot load.
+        });
     } else if (charRef.current) {
       syncCharacterAppearance(charRef.current, appearance);
       if (displayName !== undefined) setCharacterNameLabel(charRef.current, displayName);
