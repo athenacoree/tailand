@@ -30,6 +30,7 @@ import {
   Sunset,
   Trash2,
   UserRound,
+  Users,
   Video,
   Wifi,
   X,
@@ -55,6 +56,7 @@ import {
   ThaiNewsPanel,
 } from './PhoneAppExtras';
 import { extractYouTubeId, YOUTUBE_PLAYLIST } from './YouTubeModal';
+import type { WorldDirectMessage, WorldPlayer } from '../services/supabaseRealtime';
 
 type PhoneAppId =
   | 'home'
@@ -73,7 +75,8 @@ type PhoneAppId =
   | 'discord'
   | 'grab'
   | 'cctv'
-  | 'news_th';
+  | 'news_th'
+  | 'players';
 
 type CameraFilterId = 'normal' | 'warm' | 'neon' | 'vintage';
 
@@ -127,6 +130,11 @@ interface SmartPhone18Props {
   onOpenHospital: () => void;
   onEnterPark: () => void;
   onEnterHome: (kind: 'house' | 'condo', title: string) => void;
+  multiplayerPlayers?: WorldPlayer[];
+  onCallOnlinePlayer?: (player: WorldPlayer) => Promise<void>;
+  directMessages?: WorldDirectMessage[];
+  currentUserId?: string;
+  onSendPrivateMessage?: (recipientId: string, body: string) => Promise<WorldDirectMessage>;
 }
 
 const PHONE_STORE_KEY = 'sw_iphone18_data_v1';
@@ -229,6 +237,11 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
   onOpenHospital,
   onEnterPark,
   onEnterHome,
+  multiplayerPlayers = [],
+  onCallOnlinePlayer,
+  directMessages = [],
+  currentUserId,
+  onSendPrivateMessage,
 }) => {
   const [app, setApp] = useState<PhoneAppId>('home');
   const [dial, setDial] = useState('');
@@ -239,6 +252,9 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
   } | null>(null);
   const [activeChatId, setActiveChatId] = useState<string>('police_191');
   const [draft, setDraft] = useState('');
+  const [selectedOnlinePlayerId, setSelectedOnlinePlayerId] = useState('');
+  const [onlineMessageDraft, setOnlineMessageDraft] = useState('');
+  const [onlineMessageError, setOnlineMessageError] = useState('');
   const [musicOn, setMusicOn] = useState(false);
   const [policeAlertBanner, setPoliceAlertBanner] = useState<string | null>(null);
   const [policePresent, setPolicePresent] = useState(false);
@@ -498,6 +514,18 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
       status = 'En llamada HD';
     }
     setActiveCall({ entry: target, seconds: 0, status });
+  };
+
+  const submitOnlinePrivateMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedOnlinePlayerId || !onlineMessageDraft.trim() || !onSendPrivateMessage) return;
+    try {
+      setOnlineMessageError('');
+      await onSendPrivateMessage(selectedOnlinePlayerId, onlineMessageDraft);
+      setOnlineMessageDraft('');
+    } catch (cause) {
+      setOnlineMessageError(cause instanceof Error ? cause.message : 'No se pudo enviar el mensaje.');
+    }
   };
 
   const handleDismissPolice = () => {
@@ -1049,6 +1077,7 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
                   { id: 'youtube', label: 'YouTube', bg: 'bg-red-600', icon: Play },
                   { id: 'camera', label: 'Selfie', bg: 'bg-slate-800', icon: Camera },
                   { id: 'contacts', label: 'Contactos', bg: 'bg-amber-500', icon: UserRound },
+                  { id: 'players', label: 'Jugadores', bg: 'bg-[#0B6E69]', icon: Users },
                   { id: 'wallet', label: 'PromptPay', bg: 'bg-[#0B6E69]', icon: CreditCard },
                   { id: 'map', label: 'Mapa', bg: 'bg-sky-600', icon: Compass },
                   { id: 'music', label: 'Radio', bg: 'bg-rose-500', icon: Music },
@@ -1161,6 +1190,8 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
                                         ? 'WhatsApp'
                                         : app === 'discord'
                                           ? 'Discord'
+                                          : app === 'players'
+                                            ? 'Jugadores online'
                                           : app === 'grab'
                                             ? 'GrabExpress'
                                             : app === 'cctv'
@@ -1173,6 +1204,42 @@ export const SmartPhone18: React.FC<SmartPhone18Props> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto p-3">
+                {app === 'players' && (
+                  <div className="flex h-full flex-col gap-3">
+                    <div className="rounded-2xl bg-[#0B6E69]/8 p-3">
+                      <p className="text-xs font-bold text-slate-800">Jugadores en tu mundo</p>
+                      <p className="mt-1 text-[10px] leading-5 text-slate-500">Envía mensajes privados o inicia una llamada de audio. Las llamadas requieren permiso del micrófono y que ambos jugadores acepten participar.</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      {multiplayerPlayers.length === 0 ? (
+                        <div className="rounded-2xl bg-slate-50 p-4 text-center text-[11px] text-slate-500">No hay otros jugadores conectados en esta zona.</div>
+                      ) : multiplayerPlayers.map(player => (
+                        <div key={player.userId} className={selectedOnlinePlayerId === player.userId ? 'flex items-center justify-between gap-2 rounded-2xl border border-teal-300 bg-teal-50 p-2.5' : 'flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-2.5 shadow-sm'}>
+                          <button type="button" onClick={() => setSelectedOnlinePlayerId(player.userId)} className="min-w-0 flex-1 text-left"><p className="truncate text-xs font-bold text-slate-800">{player.name}</p><p className="text-[9px] text-emerald-700">En línea · {player.worldKey.replace('city:', '')}</p></button>
+                          <button type="button" onClick={() => { void onCallOnlinePlayer?.(player).catch(() => {}); }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0B6E69] px-2.5 py-1.5 text-[10px] font-bold text-white"><PhoneCall className="h-3 w-3" /> Llamar</button>
+                        </div>
+                      ))}
+                    </div>
+                    {selectedOnlinePlayerId && (
+                      <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-100 bg-slate-50 p-2">
+                        <p className="mb-2 text-[10px] font-bold text-slate-700">Chat privado con {multiplayerPlayers.find(p => p.userId === selectedOnlinePlayerId)?.name ?? 'jugador'}</p>
+                        <div className="min-h-20 flex-1 space-y-1.5 overflow-y-auto">
+                          {directMessages.filter(m => (m.sender_id === currentUserId && m.recipient_id === selectedOnlinePlayerId) || (m.sender_id === selectedOnlinePlayerId && m.recipient_id === currentUserId)).map(m => (
+                            <div key={m.id} className={m.sender_id === currentUserId ? 'ml-5 rounded-xl bg-[#0B6E69] p-2 text-[10px] text-white' : 'mr-5 rounded-xl bg-white p-2 text-[10px] text-slate-700'}>
+                              <p>{m.body}</p><p className="mt-0.5 text-right text-[8px] opacity-70">{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <form onSubmit={submitOnlinePrivateMessage} className="mt-2 flex gap-1.5">
+                          <input value={onlineMessageDraft} onChange={e => setOnlineMessageDraft(e.target.value)} maxLength={1000} placeholder="Mensaje privado…" className="min-w-0 flex-1 rounded-full bg-white px-3 py-2 text-[10px] outline-none" />
+                          <button type="submit" disabled={!onlineMessageDraft.trim()} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B6E69] text-white disabled:opacity-40"><Send className="h-3.5 w-3.5" /></button>
+                        </form>
+                        {onlineMessageError && <p className="mt-1 text-[9px] text-rose-600">{onlineMessageError}</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {app === 'phone' && (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-1.5">

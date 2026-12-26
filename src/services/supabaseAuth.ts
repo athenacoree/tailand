@@ -12,6 +12,7 @@ function storeSession(session: GameAuthSession | null) {
   try {
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     else localStorage.removeItem(SESSION_KEY);
+    window.dispatchEvent(new Event('sawasdee-auth-changed'));
   } catch { /* local play remains available */ }
 }
 export function readStoredSession(): GameAuthSession | null {
@@ -44,6 +45,13 @@ function normalizeSession(data: any): GameAuthSession | null {
     expires_at: data.expires_at || Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
     user: { id: data.user.id, email: data.user.email },
   };
+}
+export async function signInAnonymously() {
+  const data = await authRequest('signup', {});
+  const session = normalizeSession(data);
+  if (!session) throw new Error('El servidor no permitió crear una sesión de invitado. Comprueba que Anonymous Sign-ins esté habilitado en Supabase.');
+  storeSession(session);
+  return session;
 }
 export async function signInWithPassword(email: string, password: string) {
   const data = await authRequest('token?grant_type=password', { email: email.trim(), password });

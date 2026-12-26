@@ -13,6 +13,8 @@ import {
   HeartPulse,
   Home,
   Landmark,
+  MessageCircle,
+  Cloud,
   MoreHorizontal,
   MoreVertical,
   Shirt,
@@ -57,6 +59,14 @@ interface GlassNavDockProps {
   onMarkNotificationsRead?: () => void;
   dockPosition: 'bottom' | 'left';
   onChangeDockPosition: (position: 'bottom' | 'left') => void;
+  lifeNeeds: { hunger: number; sleep: number; fatigue: number; motivation: number };
+  day: number;
+  onRest: () => void;
+  onSleep: () => void;
+  onOpenAccount: () => void;
+  onOpenMultiplayer: () => void;
+  onlineCount: number;
+  multiplayerConnected: boolean;
 }
 
 interface MenuItemDef {
@@ -94,6 +104,14 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
   onMarkNotificationsRead,
   dockPosition,
   onChangeDockPosition,
+  lifeNeeds,
+  day,
+  onRest,
+  onSleep,
+  onOpenAccount,
+  onOpenMultiplayer,
+  onlineCount,
+  multiplayerConnected,
 }) => {
   const isOnline = useOnlineStatus();
   const [openPanel, setOpenPanel] = useState<'none' | 'menu' | 'notifications'>('none');
@@ -139,7 +157,7 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
         <div
           role="menu"
           aria-label="Más funciones"
-          className="fixed right-3 top-[52%] z-40 flex w-[184px] flex-col gap-2 sm:right-5 sm:w-[196px]"
+          className="fixed right-3 top-[16%] z-40 flex max-h-[78dvh] w-[min(224px,76vw)] flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5 sm:right-5 sm:w-[244px]"
         >
           {visibleMenuItems.map((item, idx) => {
             const Icon = item.icon;
@@ -164,6 +182,33 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
               </button>
             );
           })}
+
+          <section className="float-bubble anim-bubble rounded-[22px] px-3 py-2.5">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-wide text-slate-800"><HeartPulse className="h-3.5 w-3.5 text-[#0B6E69]" /> ESTADO DE VIDA</span>
+              <span className="text-[9px] text-slate-500">Día {day}</span>
+            </div>
+            {([['Hambre', lifeNeeds.hunger], ['Sueño', lifeNeeds.sleep], ['Fatiga', lifeNeeds.fatigue], ['Desgaste mental', 100 - lifeNeeds.motivation]] as const).map(([label, value]) => (
+              <div key={label} className="mb-1.5">
+                <div className="mb-0.5 flex justify-between text-[9px] font-medium text-slate-600"><span>{label}</span><span>{Math.round(value)}%</span></div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#0B6E69] transition-all" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></div>
+              </div>
+            ))}
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <button type="button" onClick={onRest} className="rounded-lg bg-[#0B6E69] px-2 py-1.5 text-[10px] font-semibold text-white">Descansar</button>
+              <button type="button" onClick={onSleep} className="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-semibold text-white">Siesta</button>
+            </div>
+          </section>
+
+          <button type="button" role="menuitem" onClick={() => { onOpenAccount(); setOpenPanel('none'); }} className="float-bubble anim-bubble flex h-[42px] w-full items-center gap-2.5 rounded-full px-3.5 text-left text-slate-800">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/75 shadow-xs"><Cloud className="h-3.5 w-3.5 text-[#0B6E69]" /></span>
+            <span className="text-xs font-semibold text-slate-900">Cuenta y guardado</span>
+          </button>
+          <button type="button" role="menuitem" onClick={() => { onOpenMultiplayer(); setOpenPanel('none'); }} className="float-bubble anim-bubble flex h-[42px] w-full items-center gap-2.5 rounded-full px-3.5 text-left text-slate-800">
+            <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-white/75 shadow-xs"><MessageCircle className="h-3.5 w-3.5 text-[#0B6E69]" /><span className={`absolute right-0 top-0 h-2 w-2 rounded-full ${multiplayerConnected ? 'bg-emerald-500' : 'bg-slate-400'}`} /></span>
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-900">Mundo y mensajes</span>
+            <span className="text-[9px] font-bold text-slate-500">{onlineCount}</span>
+          </button>
 
           <div className="anim-bubble flex items-center justify-between rounded-full px-2 py-1.5 text-[10px] font-semibold text-slate-700">
             <span>Orientación</span>

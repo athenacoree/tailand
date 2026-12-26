@@ -27,6 +27,8 @@ import { buildRainRig } from '../three/weatherRig';
 import { buildHorizonRing, buildSkyRig, LightingMood, updateSkyRig } from '../three/worldAtmosphere';
 import type { LiveCityWeather, ThailandClockInfo } from '../services/thaiWeather';
 import { CharacterAppearance, CityBuildingId, CityBuildingMeta } from '../types/game';
+import { buildCompositeCharacter, type ArticulatedCharacter } from '../three/characterBuilder';
+import type { WorldPlayer } from '../services/supabaseRealtime';
 import { CityNewsWeatherBar } from './CityNewsWeatherBar';
 import {
   CameraMode,
@@ -49,6 +51,8 @@ interface CityScene3DProps {
   policeDispatchId?: number;
   policeDismissId?: number;
   onOpenMiniMap?: (tab?: 'thailand' | 'bangkok') => void;
+  remotePlayers?: WorldPlayer[];
+  onPlayerPosition?: (x: number, z: number, rotation: number) => void;
 }
 
 const _vec3 = new THREE.Vector3();
@@ -72,9 +76,16 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   policeDispatchId = 0,
   policeDismissId = 0,
   onOpenMiniMap,
+  remotePlayers = [],
+  onPlayerPosition,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<CityHandles | null>(null);
+  const remotePlayersRef = useRef<WorldPlayer[]>(remotePlayers);
+  const remoteCharactersRef = useRef<Map<string, ArticulatedCharacter>>(new Map());
+  const remoteTargetsRef = useRef<Map<string, WorldPlayer>>(new Map());
+  const onPlayerPositionRef = useRef(onPlayerPosition);
+  const lastPositionPublishRef = useRef(0);
   const onSelectRef = useRef(onSelectBuilding);
   const lightingMoodRef = useRef<LightingMood>(lightingMood);
   const rainRef = useRef(rainEnabled);
@@ -101,6 +112,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
 
+  remotePlayersRef.current = remotePlayers;
+  onPlayerPositionRef.current = onPlayerPosition;
   onSelectRef.current = onSelectBuilding;
   lightingMoodRef.current = lightingMood;
   rainRef.current = rainEnabled;
@@ -118,6 +131,35 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   useEffect(() => {
     handlesRef.current?.updatePlayerAppearance(appearance);
   }, [appearance]);
+
+  useEffect(() => {
+    const city = handlesRef.current;
+    if (!city) return;
+    const incoming = new Set(remotePlayers.map(player => player.userId));
+    for (const [userId, character] of remoteCharactersRef.current) {
+      if (incoming.has(userId)) continue;
+      city.root.remove(character.group);
+      character.group.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(material => material.dispose());
+        }
+      });
+      remoteCharactersRef.current.delete(userId);
+      remoteTargetsRef.current.delete(userId);
+    }
+    for (const player of remotePlayers) {
+      let character = remoteCharactersRef.current.get(player.userId);
+      if (!character) {
+        character = buildCompositeCharacter(player.appearance, 1.02);
+        setCharacterNameLabel(character, player.name);
+        city.root.add(character.group);
+        remoteCharactersRef.current.set(player.userId, character);
+      }
+      remoteTargetsRef.current.set(player.userId, player);
+    }
+  }, [remotePlayers]);
 
   useEffect(() => {
     if (handlesRef.current && playerName !== undefined) {
@@ -313,6 +355,15 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
     attachPlayerMarker(city.player);
     handlesRef.current = city;
     scene.add(city.root);
+    for (const player of remotePlayersRef.current) {
+      const character = buildCompositeCharacter(player.appearance, 1.02);
+      setCharacterNameLabel(character, player.name);
+      character.group.position.set(player.x, 0, player.z);
+      character.group.rotation.y = player.rotation;
+      city.root.add(character.group);
+      remoteCharactersRef.current.set(player.userId, character);
+      remoteTargetsRef.current.set(player.userId, player);
+    }
 
     if (focusBuildingId) {
       const initialMeta = CITY_BUILDINGS.find((b) => b.id === focusBuildingId);
@@ -510,6 +561,22 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       city.waterTexture.offset.y = -elapsed * 0.08;
 
       const pGroup = city.player.group;
+      if (now - lastPositionPublishRef.current > 120) {
+        lastPositionPublishRef.current = now;
+        onPlayerPositionRef.current?.(pGroup.position.x, pGroup.position.z, pGroup.rotation.y);
+      }
+      for (const [userId, character] of remoteCharactersRef.current) {
+        const target = remoteTargetsRef.current.get(userId);
+        if (!target) continue;
+        const dx = target.x - character.group.position.x;
+        const dz = target.z - character.group.position.z;
+        const distance = Math.hypot(dx, dz);
+        character.group.position.x = THREE.MathUtils.damp(character.group.position.x, target.x, 12, delta);
+        character.group.position.z = THREE.MathUtils.damp(character.group.position.z, target.z, 12, delta);
+        character.group.rotation.y = THREE.MathUtils.damp(character.group.rotation.y, target.rotation, 10, delta);
+        if (distance > 0.045) animateCharacterWalk(character, delta, 2.4);
+        else animateCharacterIdle(character, elapsed, delta);
+      }
       const isFP = cameraModeRef.current === 'first';
       const keys = keysRef.current;
       const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -822,6 +889,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
       skyRig.dispose();
       horizonRing.dispose();
       rainRig.dispose();
+      remoteCharactersRef.current.clear();
+      remoteTargetsRef.current.clear();
       city.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

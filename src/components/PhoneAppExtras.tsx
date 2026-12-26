@@ -375,6 +375,12 @@ export const SocialChatPanel: React.FC<{
   const messages = threads[activeKey] ?? [];
   const isTyping = Boolean(typingChannels?.[activeKey]);
   const isDiscord = platform === 'discord';
+  const externalAppUrl = platform === 'whatsapp'
+    ? `https://wa.me/?text=${encodeURIComponent(`¡Únete a Sawasdee Life conmigo! ${window.location.href}`)}`
+    : platform === 'line'
+      ? 'https://line.me/'
+      : 'https://discord.com/app';
+  const externalAppLabel = platform === 'whatsapp' ? 'Abrir WhatsApp real' : platform === 'line' ? 'Abrir LINE' : 'Abrir Discord';
   const brandColor =
     platform === 'line' ? '#06C755' : platform === 'whatsapp' ? '#25D366' : '#5865F2';
 
@@ -530,6 +536,12 @@ export const SocialChatPanel: React.FC<{
           </div>
         </div>
       )}
+
+      {/* Launch the real external app; in-game demo threads remain separate from external accounts. */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 text-[9px] leading-snug text-slate-500">Chats de ambientación. Para hablar con jugadores reales usa Jugadores en el teléfono; este botón abre la aplicación externa.</span>
+        <a href={externalAppUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full px-2.5 py-1.5 text-[9.5px] font-bold text-white" style={{ backgroundColor: brandColor }}>{externalAppLabel}</a>
+      </div>
 
       {/* Share latest photo quick button */}
       <div className="flex items-center gap-1.5">
