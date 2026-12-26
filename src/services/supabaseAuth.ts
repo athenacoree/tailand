@@ -53,7 +53,7 @@ export async function signInWithPassword(email: string, password: string) {
   return session;
 }
 export async function signUpWithPassword(email: string, password: string) {
-  const data = await authRequest('signup', { email: email.trim(), password, options: { emailRedirectTo: window.location.origin } });
+  const data = await authRequest(`signup?redirect_to=${encodeURIComponent(window.location.origin)}`, { email: email.trim(), password });
   const session = normalizeSession(data);
   if (session) storeSession(session);
   return { session, confirmationRequired: !session };
