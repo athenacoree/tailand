@@ -1462,7 +1462,15 @@ export function useGameStore() {
           flash('Archivo de respaldo no válido', 'warning');
           return false;
         }
-        setState(parsed);
+        setState({
+          ...parsed,
+          needs: {
+            hunger: clamp(parsed.needs?.hunger ?? 22),
+            sleep: clamp(parsed.needs?.sleep ?? 18),
+            fatigue: clamp(parsed.needs?.fatigue ?? 8),
+            motivation: clamp(parsed.needs?.motivation ?? 72),
+          },
+        });
         flash('Partida restaurada correctamente', 'positive');
         return true;
       } catch {
