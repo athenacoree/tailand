@@ -69,7 +69,7 @@ export interface ArticulatedCharacter {
   baseScale: number;
   gender: GenderOption;
   realisticRoot?: THREE.Group;
-  realisticMixer?: THREE.AnimationMixer;
+  realisticMixer?: THREE.AnimationMixer;\n  realisticWalkAction?: THREE.AnimationAction;
 }
 
 const THIGH_LEN = 0.39;
@@ -934,8 +934,8 @@ export function buildCompositeCharacter(
     const mixer = new THREE.AnimationMixer(realisticRoot);
     character.realisticMixer = mixer;
     const clips = realisticRoot.userData.animationClips as THREE.AnimationClip[] | undefined;
-    const walkClip = clips?.find((clip) => /walk/i.test(clip.name)) ?? clips?.[0];
-    if (walkClip) mixer.clipAction(walkClip).play();
+    const walkClip = clips?.find((clip) => /walk/i.test(clip.name));
+    if (walkClip) character.realisticWalkAction = mixer.clipAction(walkClip);
   }
   syncCharacterAppearance(character, appearance);
   return character;
@@ -1233,6 +1233,7 @@ export function animateCharacterWalk(
   const cadence = THREE.MathUtils.clamp(speed * 2.45, 3.4, 9.6);
   char.gaitPhase += delta * cadence;
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 1, 9, delta);
+  if (char.realisticWalkAction && !char.realisticWalkAction.isRunning()) char.realisticWalkAction.reset().fadeIn(0.18).play();
   if (char.realisticMixer) char.realisticMixer.update(delta);
 
   const w = char.gaitWeight;
@@ -1294,6 +1295,7 @@ export function animateCharacterIdle(
   handPose: HandPoseId = 'none'
 ) {
   char.gaitWeight = THREE.MathUtils.damp(char.gaitWeight, 0, 7, delta);
+  char.realisticWalkAction?.fadeOut(0.18);
   if (char.realisticMixer) char.realisticMixer.update(delta);
   const restHipY = GROUND_PAD + HIP_OFFSET_Y + THIGH_LEN + SHIN_LEN + SOLE_OFFSET;
 
