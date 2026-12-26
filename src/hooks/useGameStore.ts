@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getValidSession, gameRest } from '../services/supabaseAuth';
+import { saveGameToCloud } from '../services/supabaseSync';
 import { COURIER_JOBS, DUTY_FREE_ITEMS, getAirportByCode } from '../data/airports';
 import {
   ASSETS,
@@ -1612,42 +1614,63 @@ export function useGameStore() {
   );
 
   const completeAccountSetup = useCallback(
-    (payload: {
+    async (payload: {
       name: string;
       username: string;
       email: string;
       age: number;
       appearance: CharacterAppearance;
     }) => {
-      setState((prev) => ({
-        ...prev,
+      const nextState: GameState = {
+        ...state,
         profile: {
-          ...prev.profile,
-          name: payload.name,
-          username: payload.username || undefined,
-          email: payload.email || undefined,
+          ...state.profile,
+          name: payload.name.trim(),
+          username: payload.username.trim() || undefined,
+          email: payload.email.trim() || undefined,
           age: payload.age,
         },
         appearance: {
-          ...prev.appearance,
+          ...state.appearance,
           ...payload.appearance,
         },
         logs: appendLog(
-          prev.logs,
-          prev.day,
+          state.logs,
+          state.day,
           `Cuenta creada para ${payload.name}. ¡Bienvenido a Tailandia 3D!`,
           undefined,
           'positive'
         ),
-      }));
+      };
+
+      // Save locally first so the player's progress is not lost if the network fails.
+      setState(nextState);
+      const session = await getValidSession();
+      if (!session) {
+        throw new Error('No hay una sesión activa. Activa el acceso de invitados en Supabase y vuelve a intentarlo.');
+      }
+
+      // The profile is keyed by the authenticated player UUID; RLS only permits
+      // that player to create or update their own row.
+      await gameRest('game_profiles?on_conflict=id', session, {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: session.user.id,
+          username: payload.username.trim() || null,
+          display_name: payload.name.trim(),
+        }),
+      });
+      await saveGameToCloud(session.user.id, nextState, session.access_token);
+
       try {
         window.localStorage.setItem('sawasdee_account_created_v1', '1');
       } catch {
-        // ignore storage quota errors
+        // Cloud save is already complete; local marker is only a convenience.
       }
-      flash(`¡Bienvenido, ${payload.name}!`, 'positive');
+      flash(`¡Cuenta guardada en la nube, ${payload.name}!`, 'positive');
     },
-    [flash]
+    [flash, state]
   );
 
   return {
