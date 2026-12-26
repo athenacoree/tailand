@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
 import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
-import { fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
+import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
 export function useMultiplayerWorld(worldKey: string | null, playerName: string, appearance: CharacterAppearance, visibleInCity: boolean) {
@@ -38,16 +38,11 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     pendingIceRef.current = [];
   }, []);
 
-  const sendSignal = useCallback((toUserId: string, toName: string, kind: WorldCallSignal['kind'], data?: Record<string, unknown>) => {
+  const sendSignal = useCallback(async (toUserId: string, toName: string, kind: WorldCallSignal['kind'], data?: Record<string, unknown>) => {
     if (!session) throw new Error('Inicia sesión para llamar.');
-    connectionRef.current?.publishCallSignal({
-      fromUserId: session.user.id,
-      toUserId,
-      fromName: playerName,
-      kind,
-      data,
-    });
     if (!connectionRef.current) throw new Error('No estás conectado al mundo online.');
+    const stored = await persistCallSignal(session, toUserId, playerName, kind, data);
+    connectionRef.current.publishCallSignal(stored.id, stored.recipient_id);
     void toName;
   }, [session, playerName]);
 
@@ -64,7 +59,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     };
     pc.onicecandidate = event => {
       if (event.candidate) {
-        try { sendSignal(peer.userId, peer.name, 'ice', { candidate: event.candidate.toJSON() }); } catch { /* connection may be closing */ }
+        void sendSignal(peer.userId, peer.name, 'ice', { candidate: event.candidate.toJSON() }).catch(() => { /* connection may be closing */ });
       }
     };
     pc.onconnectionstatechange = () => {
@@ -78,7 +73,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
     try {
       if (signal.kind === 'offer') {
         if (callStateRef.current !== 'idle') {
-          sendSignal(signal.fromUserId, signal.fromName, 'reject');
+          void sendSignal(signal.fromUserId, signal.fromName, 'reject').catch(() => {});
           return;
         }
         pendingOfferRef.current = signal;
@@ -137,7 +132,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       onPlayers: next => { if (alive) setPlayers(next); },
       onMessage: message => { if (alive) setMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-60)); },
       onDirectMessageNotification: messageId => { void fetchDirectMessageById(session, messageId).then(message => { if (alive && message) setDirectMessages(prev => prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-200)); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo recibir el mensaje privado.'); }); },
-      onCallSignal: signal => { if (alive) void handleCallSignal(signal); },
+      onCallSignalNotification: signalId => { void fetchCallSignalById(session, signalId).then(signal => { if (alive && signal) void handleCallSignal(signal); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : 'No se pudo recibir la señal de llamada.'); }); },
       onStatus: (next, detail) => { if (alive) { setStatus(next); if (detail) setError(detail); } },
     });
     connectionRef.current = connection;
@@ -183,7 +178,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       const pc = await makePeer({ userId: player.userId, name: player.name });
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      sendSignal(player.userId, player.name, 'offer', { description: pc.localDescription?.toJSON() });
+      await sendSignal(player.userId, player.name, 'offer', { description: pc.localDescription?.toJSON() });
     } catch (cause) {
       closePeer();
       setError(cause instanceof Error ? cause.message : 'No se pudo iniciar la llamada. Revisa el permiso del micrófono.');
@@ -203,7 +198,7 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
       for (const candidate of pendingIceRef.current.splice(0)) await pc.addIceCandidate(new RTCIceCandidate(candidate));
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      sendSignal(peer.userId, peer.name, 'answer', { description: pc.localDescription?.toJSON() });
+      await sendSignal(peer.userId, peer.name, 'answer', { description: pc.localDescription?.toJSON() });
       setIncomingCall(null);
       setCallState('connecting');
     } catch (cause) {
@@ -214,13 +209,13 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
 
   const rejectCall = useCallback(() => {
     const peer = remotePeerRef.current;
-    if (peer) { try { sendSignal(peer.userId, peer.name, 'reject'); } catch { /* offline */ } }
+    if (peer) void sendSignal(peer.userId, peer.name, 'reject').catch(() => { /* offline */ });
     closePeer();
   }, [sendSignal, closePeer]);
 
   const endCall = useCallback(() => {
     const peer = remotePeerRef.current;
-    if (peer) { try { sendSignal(peer.userId, peer.name, 'hangup'); } catch { /* offline */ } }
+    if (peer) void sendSignal(peer.userId, peer.name, 'hangup').catch(() => { /* offline */ });
     closePeer();
   }, [sendSignal, closePeer]);
 
