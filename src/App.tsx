@@ -95,6 +95,7 @@ export default function App() {
   const [avatarsReady, setAvatarsReady] = useState(false);
   const [avatarProgress, setAvatarProgress] = useState<AvatarPreparationProgress>(getAvatarPreparationProgress());
   const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [avatarLoadStartedAt] = useState(() => Date.now());
   useEffect(() => {
     const unsubscribe = subscribeAvatarPreparation(setAvatarProgress);
     let alive = true;
@@ -424,7 +425,7 @@ export default function App() {
   if (!avatarsReady && !avatarLoadError) {
     const percent = Math.max(0, Math.min(100, avatarProgress.percent));
     const remaining = avatarProgress.total > 0 && avatarProgress.loaded > 0
-      ? Math.max(1, Math.ceil((avatarProgress.total - avatarProgress.loaded) / (avatarProgress.loaded / Math.max(1, performance.now() / 1000))))
+      ? Math.max(1, Math.ceil((avatarProgress.total - avatarProgress.loaded) / (avatarProgress.loaded / Math.max(1, (Date.now() - avatarLoadStartedAt) / 1000))))
       : null;
     return (
       <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#DCEFF2] p-6">
@@ -435,7 +436,7 @@ export default function App() {
           <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
             <div className="h-full rounded-full bg-[#0B6E69] transition-all duration-300" style={{ width: percent + '%' }} />
           </div>
-          <div className="mt-2 flex justify-between text-xs font-bold text-slate-500"><span>{percent}%</span><span>{remaining ? 'Preparando recursos…' : 'Calculando tiempo…'}</span></div>
+          <div className="mt-2 flex justify-between text-xs font-bold text-slate-500"><span>{percent}%</span><span>{remaining ? `Aprox. ${Math.floor(remaining / 60)} min ${remaining % 60} s restantes` : 'Calculando tiempo restante…'}</span></div>
           <p className="mt-4 text-[11px] leading-relaxed text-slate-400">Esta preparación inicial carga los modelos 3D para que los personajes reales aparezcan dentro del mundo. En próximas visitas el navegador puede reutilizar los archivos almacenados en caché.</p>
         </div>
       </div>
