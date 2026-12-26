@@ -9,18 +9,18 @@ const AVATAR_PACKAGES = [
   {
     id: 'male',
     title: 'Avatar masculino',
-    fileName: 'male.glb',
+    fileName: 'man-base-character-rigged.glb',
     size: '11,35 MB',
-    url: '/assets/avatars/male.glb',
-    detail: 'Malla riggeada · 24 huesos · caminar y correr',
+    url: './assets/avatars/man-base-character-rigged.glb',
+    detail: 'Modelo 3D riggeado · caminar y correr',
   },
   {
     id: 'female',
     title: 'Avatar femenino',
-    fileName: 'female.glb',
+    fileName: 'woman-base-character-rigged.glb',
     size: '12,90 MB',
-    url: '/assets/avatars/female.glb',
-    detail: 'Malla riggeada · 24 huesos · caminar y correr',
+    url: './assets/avatars/woman-base-character-rigged.glb',
+    detail: 'Modelo 3D riggeado · caminar y correr',
   },
 ];
 
@@ -55,7 +55,7 @@ export const ResourceDownloadPanel: React.FC<ResourceDownloadPanelProps> = ({ on
             Recursos de avatar
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Los modelos se sirven desde los archivos del propio juego. Cuando estén subidos a public/assets/avatars, podrás descargarlos desde aquí y el estudio los cargará sin depender de Grab3D.
+            Descarga los modelos 3D originales incluidos en el juego. Los enlaces apuntan a los nombres reales de los archivos publicados.
           </p>
         </div>
 
@@ -68,13 +68,11 @@ export const ResourceDownloadPanel: React.FC<ResourceDownloadPanelProps> = ({ on
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
                 <p className="mt-0.5 text-[11px] text-slate-500">{item.detail}</p>
-                <p className="mt-1 font-mono text-[10px] text-slate-400">{item.fileName} · {item.size}</p>
+                <p className="mt-1 break-all font-mono text-[10px] text-slate-400">{item.fileName} · {item.size}</p>
               </div>
               <a
                 href={item.url}
                 download={item.fileName}
-                target="_blank"
-                rel="noreferrer"
                 className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B6E69] px-4 text-xs font-bold text-white transition-colors hover:bg-[#095955]"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -85,14 +83,14 @@ export const ResourceDownloadPanel: React.FC<ResourceDownloadPanelProps> = ({ on
         </div>
 
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
-          <p className="text-xs font-bold text-amber-900">Optimización e instalación en el juego</p>
+          <p className="text-xs font-bold text-amber-900">Nota</p>
           <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-            Estos son los archivos originales. Los modelos se cargan directamente desde el repositorio. La optimización móvil adicional y la gestión de espacio local siguen pendientes.
+            La descarga necesita conexión y que el servidor haya publicado la versión actualizada del juego.
           </p>
         </div>
       </div>
       <footer className="border-t border-slate-100 px-5 py-3 text-[10px] text-slate-400">
-        Los recursos se sirven desde Sawasdee Life. Comprueba el espacio disponible en tu dispositivo.
+        Recursos servidos desde los archivos públicos de Sawasdee Life.
       </footer>
     </section>
   </div>
