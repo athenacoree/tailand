@@ -12,6 +12,7 @@ export interface WorldPlayer {
   z: number;
   rotation: number;
   worldKey: string;
+  visibleInCity?: boolean;
 }
 export interface WorldCallSignal {
   fromUserId: string;
@@ -55,6 +56,7 @@ export class WorldRealtimeConnection {
     private readonly session: GameAuthSession,
     private readonly name: string,
     private readonly appearance: CharacterAppearance,
+    private readonly visibleInCity: boolean,
     private readonly callbacks: Callbacks,
   ) {
     this.topic = `realtime:world:${worldKey}`;
@@ -122,6 +124,7 @@ export class WorldRealtimeConnection {
           z: this.latestPosition.z,
           rotation: this.latestPosition.rotation,
           worldKey: this.worldKey,
+          visibleInCity: this.visibleInCity,
         },
       });
       return;
@@ -168,6 +171,7 @@ export class WorldRealtimeConnection {
       z: Number(position.z ?? 2.2),
       rotation: Number(position.rotation ?? 0),
       worldKey: this.worldKey,
+      visibleInCity: meta.visibleInCity !== false,
     });
   }
   private emitPlayers() { this.callbacks.onPlayers([...this.players.values()]); }
