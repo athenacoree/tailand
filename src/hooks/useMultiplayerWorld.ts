@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterAppearance } from '../types/game';
-import { getValidSession, type GameAuthSession } from '../services/supabaseAuth';
+import { getValidSession, signInAnonymously, type GameAuthSession } from '../services/supabaseAuth';
 import { fetchCallSignalById, fetchDirectMessageById, fetchDirectMessages, fetchWorldMessages, persistCallSignal, sendDirectMessage as persistDirectMessage, sendWorldMessage, WorldRealtimeConnection, type WorldCallSignal, type WorldDirectMessage, type WorldMessage, type WorldPlayer } from '../services/supabaseRealtime';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'connected';
@@ -105,7 +105,19 @@ export function useMultiplayerWorld(worldKey: string | null, playerName: string,
 
   useEffect(() => {
     let alive = true;
-    const refresh = () => getValidSession().then(value => { if (alive) setSession(value); }).catch(() => { if (alive) setSession(null); });
+    const refresh = () => getValidSession().then(async value => {
+      if (!alive) return;
+      if (value) { setSession(value); return; }
+      try {
+        const guest = await signInAnonymously();
+        if (alive) setSession(guest);
+      } catch (cause) {
+        if (alive) {
+          setSession(null);
+          setError(cause instanceof Error ? cause.message : 'No se pudo iniciar como invitado.');
+        }
+      }
+    }).catch(cause => { if (alive) { setSession(null); setError(cause instanceof Error ? cause.message : 'No se pudo iniciar como invitado.'); } });
     refresh();
     const onAuth = () => refresh();
     window.addEventListener('sawasdee-auth-changed', onAuth);
