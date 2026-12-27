@@ -48,6 +48,7 @@ export interface BangkokAtmosphereHandles {
   canalBoatHolder: { obj: THREE.Group | null; x: number };
   setWeatherLighting: (mood: 'day' | 'dusk' | 'night', isRaining: boolean) => void;
   update: (dt: number, elapsed: number, playerPos?: THREE.Vector3) => void;
+  updateChunks: (camera: THREE.Camera, playerPos: THREE.Vector3) => void;
   dispose: () => void;
 }
 
@@ -164,6 +165,14 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
   const cameraBlockers: THREE.Object3D[] = [];
   const btsTrainHolder: { obj: THREE.Group | null; x: number } = { obj: null, x: -30 };
   const canalBoatHolder: { obj: THREE.Group | null; x: number } = { obj: null, x: 40 };
+
+  // Static city chunks are grouped spatially after construction. Large shared
+  // surfaces, lights and moving actors remain global; chunk visibility is
+  // evaluated against both the camera frustum and the player's active radius.
+  const spatialChunks: { group: THREE.Group; bounds: THREE.Sphere }[] = [];
+  const chunkProjection = new THREE.Matrix4();
+  const chunkFrustum = new THREE.Frustum();
+  let chunkVisibilityTimer = 0;
 
   const { sukhumvitZ, connectorZ, canalZ, soi11X, soi13X, soi15X, soi17X, soi19X, asokX } =
     REAL_BANGKOK_STREETS;
@@ -956,6 +965,58 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     }
   };
 
+  // Partition only static, spatially local top-level objects. Keep the road
+  // surface, lights, traffic and transit actors global so navigation and
+  // gameplay remain continuous while distant blocks sleep.
+  const dynamicRoots = new Set<THREE.Object3D>([
+    ...traffic.map((vehicle) => vehicle.group),
+    ...(btsTrainHolder.obj ? [btsTrainHolder.obj] : []),
+    ...(canalBoatHolder.obj ? [canalBoatHolder.obj] : []),
+  ]);
+  const chunkSize = 48;
+  const chunkMap = new Map<string, { group: THREE.Group; bounds: THREE.Box3 }>();
+  for (const child of [...group.children]) {
+    if (child instanceof THREE.Light || dynamicRoots.has(child) || walkableMeshes.includes(child as THREE.Mesh)) continue;
+    const box = new THREE.Box3().setFromObject(child);
+    if (box.isEmpty()) continue;
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    // Large district-wide meshes stay in the root to avoid hiding roads or
+    // scenery that spans several sectors.
+    if (sphere.radius > 42) continue;
+    const cx = Math.floor(sphere.center.x / chunkSize);
+    const cz = Math.floor(sphere.center.z / chunkSize);
+    const key = `${cx}:${cz}`;
+    let entry = chunkMap.get(key);
+    if (!entry) {
+      const chunk = new THREE.Group();
+      chunk.name = `bangkok-sector-${key}`;
+      group.add(chunk);
+      entry = { group: chunk, bounds: new THREE.Box3() };
+      chunkMap.set(key, entry);
+    }
+    entry.group.attach(child);
+    entry.bounds.union(box);
+  }
+  chunkMap.forEach(({ group: chunk, bounds }) => {
+    spatialChunks.push({ group: chunk, bounds: bounds.getBoundingSphere(new THREE.Sphere()) });
+  });
+
+  const updateChunks = (camera: THREE.Camera, playerPos: THREE.Vector3) => {
+    chunkVisibilityTimer += 1;
+    // Recalculate every few frames instead of doing frustum math on every tick.
+    if (chunkVisibilityTimer % 6 !== 0) return;
+    camera.updateMatrixWorld();
+    chunkProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    chunkFrustum.setFromProjectionMatrix(chunkProjection);
+    for (const chunk of spatialChunks) {
+      const distance = Math.sqrt(chunk.bounds.distanceToPoint(playerPos));
+      const inPlayerBubble = distance < 68;
+      const inView = distance < 150 && chunkFrustum.intersectsSphere(chunk.bounds);
+      const active = inPlayerBubble || inView;
+      if (chunk.group.visible !== active) chunk.group.visible = active;
+    }
+  };
+
   return {
     group,
     roadMat,
@@ -971,6 +1032,7 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     canalBoatHolder,
     setWeatherLighting,
     update,
+    updateChunks,
     dispose: () => {
       signal.cancelled = true;
       textures.forEach((t) => t.dispose());
