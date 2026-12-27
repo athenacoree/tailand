@@ -978,6 +978,11 @@ export function buildCompositeCharacter(
         appearance.gender !== 'female',
         appearance.skinColor
       );
+      group.userData.awaitingRealistic = false;
+    } else {
+      // Never show the crude procedural mannequin while the real rigged GLB streams in
+      bodyGroup.visible = false;
+      group.userData.awaitingRealistic = true;
     }
   }
   group.userData.useRealisticModel = useRealisticModel;
@@ -1094,8 +1099,11 @@ export function replaceCharacterAvatarModel(char: ArticulatedCharacter, gender: 
     const skinColor = (char.skinMeshes[0]?.material as THREE.MeshStandardMaterial | undefined)?.color.getStyle() ?? '#DFAC82';
     char.realisticRig = createRealisticRigController(root, gender !== 'female', skinColor);
     char.bodyGroup.visible = false;
+    char.group.userData.awaitingRealistic = false;
   } else {
-    char.bodyGroup.visible = true;
+    // Keep placeholder hidden until the real GLB model is available
+    char.bodyGroup.visible = false;
+    char.group.userData.awaitingRealistic = true;
   }
   char.gender = gender;
 }

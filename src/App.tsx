@@ -152,10 +152,11 @@ export default function App() {
     const unsub = subscribeAvatarPreparation((p) => setAvatarLoadPct(p.percent));
     const gender = state.appearance.gender === 'female' ? 'female' : 'male';
     void prepareGameAvatars(gender).catch((error: unknown) =>
-      console.warn('[Sawasdee] Avatar 3D opcional no disponible; se mantiene el modelo ligero.', error)
+      console.warn('[Sawasdee] Avatar 3D no disponible temporalmente.', error)
     );
     return unsub;
-  }, [state.appearance.gender]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Spawn directly in Bangkok city map so the avatar, streets, and landmarks are visible right away.
   const [activeScene, setActiveScene] = useState<'city' | 'regional' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant' | 'university' | 'builder'>('city');

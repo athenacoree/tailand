@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Coffee,
   Gamepad2,
   Heart,
   Lock,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { buildCompactBangkokAtmosphere, MovingVehicleHandle, REAL_BANGKOK_STREETS } from '../three/bangkokAtmosphere';
 import { mountBangkokAsset } from '../three/bangkokAssetLoader';
+import { createSkySystem } from '../three/skySystem';
 import {
   animateCharacterIdle,
   animateCharacterWalk,
@@ -422,10 +424,14 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
+    const skySystem = createSkySystem();
+    scene.add(skySystem.group);
+
     const applySky = (mood: 'day' | 'dusk' | 'night') => {
-      const sky = mood === 'day' ? '#9ed2e6' : mood === 'dusk' ? '#c88c7e' : '#0b1630';
-      scene.background = new THREE.Color(sky);
-      scene.fog = new THREE.FogExp2(sky, mood === 'night' ? 0.011 : 0.0068);
+      const fogHex = mood === 'day' ? (rainRef.current ? '#a3b5c4' : '#cde4ed') : mood === 'dusk' ? '#c98872' : '#0b1830';
+      scene.background = new THREE.Color(fogHex);
+      scene.fog = new THREE.FogExp2(fogHex, mood === 'night' ? (rainRef.current ? 0.0085 : 0.0056) : rainRef.current ? 0.0072 : 0.0044);
+      skySystem.setMood(mood, rainRef.current);
     };
     applySky(lightingRef.current);
 
@@ -435,7 +441,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
 
     const startX = REAL_BANGKOK_STREETS.soi11X;
     const startZ = 8.5;
-    const camera = new THREE.PerspectiveCamera(48, container.clientWidth / Math.max(1, container.clientHeight), 0.25, 220);
+    const camera = new THREE.PerspectiveCamera(48, container.clientWidth / Math.max(1, container.clientHeight), 0.25, 420);
     camera.position.set(startX, 5.4, startZ + 10.6);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -443,34 +449,40 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     controls.enableDamping = !isSoftwareGl;
     controls.enablePan = false;
     controls.minDistance = 3.2;
-    controls.maxDistance = 26;
-    controls.maxPolarAngle = Math.PI / 2.12;
-    controls.minPolarAngle = 0.22;
+    controls.maxDistance = 30;
+    controls.maxPolarAngle = Math.PI / 2.08;
+    controls.minPolarAngle = 0.2;
     controls.update();
 
-    // Proper anti-acne, player-tracking sun directional light + warm/cool hemisphere fill!
-    const hemi = new THREE.HemisphereLight('#dcefff', '#2c3645', 0.95);
-    const keyLight = new THREE.DirectionalLight('#fff4dc', 1.6);
-    keyLight.position.set(startX + 18, 34, startZ + 18);
+    // Smart 3-point Bangkok lighting: sky/ground hemisphere + player-tracking Sun/Moon shadow light + warm bounce fill
+    const hemi = new THREE.HemisphereLight('#d6eeff', '#3a342c', 1.1);
+    const keyLight = new THREE.DirectionalLight('#fff2d6', 2.0);
+    keyLight.position.set(startX + 26, 42, startZ - 24);
     keyLight.target.position.set(startX, 0, startZ);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 96;
-    keyLight.shadow.camera.left = -36;
-    keyLight.shadow.camera.right = 36;
-    keyLight.shadow.camera.top = 36;
-    keyLight.shadow.camera.bottom = -36;
-    keyLight.shadow.bias = -0.0005;
+    const shadowSize = isSoftwareGl ? 512 : 2048;
+    keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+    keyLight.shadow.radius = 2.5;
+    keyLight.shadow.camera.near = 4;
+    keyLight.shadow.camera.far = 140;
+    keyLight.shadow.camera.left = -44;
+    keyLight.shadow.camera.right = 44;
+    keyLight.shadow.camera.top = 44;
+    keyLight.shadow.camera.bottom = -44;
+    keyLight.shadow.bias = -0.0004;
     keyLight.shadow.normalBias = 0.03;
-    scene.add(hemi, keyLight, keyLight.target);
+
+    const bounceFill = new THREE.DirectionalLight('#93c5fd', 0.42);
+    bounceFill.position.set(startX - 24, 16, startZ + 28);
+    scene.add(hemi, keyLight, keyLight.target, bounceFill);
 
     const sirenLight = new THREE.PointLight('#ef4444', 0, 22, 2.0);
     sirenLight.position.set(startX, 3.2, startZ);
     scene.add(sirenLight);
 
-    // Build BOTH REAL Bangkok quadrants (Soi 11/13/15 + Soi 17/19 Terminal 21 / Asok Soi 21)
-    const atmo = buildCompactBangkokAtmosphere();
+    // Build BOTH REAL Bangkok quadrants with hyper-detailed PBR ground, potholes, towering skyline, Hero Tuk-Tuks & botanical trees
+    const maxAniso = isSoftwareGl ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const atmo = buildCompactBangkokAtmosphere(maxAniso);
     scene.add(atmo.group);
     atmo.setWeatherLighting(lightingRef.current, rainRef.current);
 
@@ -484,10 +496,11 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     scene.add(ring);
     let ringFade = 0;
 
-    // Player Avatar
+    // Player Avatar (stay hidden until the real rigged GLB is ready — ZERO mannequin flash!)
     const player = buildCompositeCharacter(appearanceRef.current, 1.0);
     player.group.position.set(startX, 0, startZ);
     player.group.rotation.y = Math.PI;
+    player.group.visible = Boolean(player.realisticRoot);
     scene.add(player.group);
 
     // Companion NPC (strolls cleanly across streets — tap directly on them to talk!)
@@ -505,6 +518,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     };
     const companion = buildCompositeCharacter(companionApp, 1.0);
     companion.group.position.set(startX + 3.0, 0, 2.0);
+    companion.group.visible = Boolean(companion.realisticRoot);
     scene.add(companion.group);
 
     // Street Thief NPC
@@ -539,6 +553,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       };
       const ch = buildCompositeCharacter(look, 0.98);
       ch.group.position.set(rt.profile.homePos.x, 0, rt.profile.homePos.z);
+      ch.group.visible = Boolean(ch.realisticRoot);
       scene.add(ch.group);
       return { ch, look };
     });
@@ -560,13 +575,20 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     const onAvatarReady = () => {
       replaceCharacterAvatarModel(player, appearanceRef.current.gender);
       syncCharacterAppearance(player, appearanceRef.current);
+      if (player.realisticRoot && !drivenCarRef.current) player.group.visible = true;
+
       replaceCharacterAvatarModel(companion, companionApp.gender);
       syncCharacterAppearance(companion, companionApp);
+      companion.group.visible = Boolean(companion.realisticRoot);
+
       replaceCharacterAvatarModel(thief, 'male');
       syncCharacterAppearance(thief, thiefApp);
+      thief.group.visible = thiefRef.current.active && Boolean(thief.realisticRoot);
+
       livingNpcChars.forEach(({ ch, look }) => {
         replaceCharacterAvatarModel(ch, look.gender);
         syncCharacterAppearance(ch, look);
+        ch.group.visible = Boolean(ch.realisticRoot);
       });
     };
     window.addEventListener(AVATAR_READY_EVENT, onAvatarReady);
@@ -686,9 +708,33 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       }
 
       applySky(lightingRef.current);
-      hemi.intensity = lightingRef.current === 'night' ? (rainRef.current ? 0.56 : 0.72) : lightingRef.current === 'dusk' ? 0.92 : 1.15;
-      keyLight.intensity = lightingRef.current === 'night' ? 0.65 : lightingRef.current === 'dusk' ? 1.25 : 1.8;
-      renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.06 : 1.08;
+      skySystem.update(elapsed, camera.position);
+      if (lightingRef.current === 'night') {
+        hemi.color.set('#5a86c8');
+        hemi.groundColor.set('#1c222d');
+        hemi.intensity = rainRef.current ? 0.62 : 0.78;
+        keyLight.color.set('#c4dcff'); // Cool silver moonlight!
+        keyLight.intensity = rainRef.current ? 0.65 : 1.05;
+        bounceFill.color.set('#f5c08a');
+        bounceFill.intensity = 0.28;
+      } else if (lightingRef.current === 'dusk') {
+        hemi.color.set('#e8b2a0');
+        hemi.groundColor.set('#3d322b');
+        hemi.intensity = 0.96;
+        keyLight.color.set('#ffb370'); // Golden Bangkok sunset!
+        keyLight.intensity = 1.65;
+        bounceFill.color.set('#818cf8');
+        bounceFill.intensity = 0.36;
+      } else {
+        hemi.color.set(rainRef.current ? '#a8bfd4' : '#d6eeff');
+        hemi.groundColor.set('#474036');
+        hemi.intensity = rainRef.current ? 0.95 : 1.18;
+        keyLight.color.set(rainRef.current ? '#e2ecf5' : '#fff3d4'); // Crisp tropical sun!
+        keyLight.intensity = rainRef.current ? 1.2 : 2.15;
+        bounceFill.color.set('#93c5fd');
+        bounceFill.intensity = 0.42;
+      }
+      renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.08 : 1.1;
       atmo.setWeatherLighting(lightingRef.current, rainRef.current);
 
       // Update traffic with player-safety braking & intersection lights!
@@ -754,9 +800,8 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         const exitZ = dc.handle.group.position.z - Math.sin(dc.heading) * 2.1;
         const safe = pushOutOfColliders(exitX, exitZ, 0.5, atmo.solidColliders);
         player.group.position.set(safe.x, 0, safe.z);
-        player.group.visible = true;
+        player.group.visible = Boolean(player.realisticRoot);
         playerTargetRef.current.set(safe.x, 0, safe.z);
-        // Park vehicle harmlessly where left so traffic doesn't overlap it
         dc.handle.baseSpeed = 0;
         dc.handle.curSpeed = 0;
         drivenCarRef.current = null;
@@ -1048,7 +1093,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
           tr.phase = 'approach';
           tr.stolen = 300 + Math.floor(Math.random() * 350);
           tr.pos.set(player.group.position.x - 2.6, 0, player.group.position.z - 12);
-          thief.group.visible = true;
+          thief.group.visible = Boolean(thief.realisticRoot);
         }
       } else {
         if (tr.phase === 'approach') {
@@ -1095,9 +1140,16 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         });
       }
 
-      // Move player-tracking sun shadow frustum smoothly (eliminates sharp shadow clipping rects!)
-      keyLight.position.set(player.group.position.x + 18, 34, player.group.position.z + 18);
+      // Move player-tracking Sun/Moon shadow frustum cleanly aligned to lighting mood!
+      if (lightingRef.current === 'night') {
+        keyLight.position.set(player.group.position.x - 28, 38, player.group.position.z - 32);
+      } else if (lightingRef.current === 'dusk') {
+        keyLight.position.set(player.group.position.x + 38, 16, player.group.position.z - 30);
+      } else {
+        keyLight.position.set(player.group.position.x + 26, 44, player.group.position.z - 22);
+      }
       keyLight.target.position.set(player.group.position.x, 0, player.group.position.z);
+      bounceFill.position.set(player.group.position.x - 22, 16, player.group.position.z + 26);
 
       // Smoothly follow player with camera + REAL BUILDING COLLISION (NEVER clips inside buildings!)
       _deltaTarget.set(
@@ -1190,6 +1242,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       policeSignal.cancelled = true;
+      skySystem.dispose();
       atmo.dispose();
       disposeCharacter(player);
       disposeCharacter(companion);
@@ -1223,8 +1276,8 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         </div>
       )}
 
-      {/* Minimal real Bangkok street badge + Control Mode button */}
-      <div className="fixed top-14 left-3 z-20 flex items-center gap-1.5">
+      {/* Minimal real Bangkok street badge + Control Mode & 1-tap Café Entry */}
+      <div className="fixed top-14 left-3 z-20 flex flex-wrap items-center gap-1.5">
         <div className="rounded-full bg-slate-950/78 px-3 py-1 text-[10.5px] font-bold text-amber-200 ring-1 ring-white/20">
           {currentStreet}
         </div>
@@ -1236,6 +1289,16 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
           <Gamepad2 className="h-3.5 w-3.5 text-[#0B6E69]" />
           Controles
         </button>
+        {onEnterRestaurant && (
+          <button
+            type="button"
+            onClick={() => onEnterRestaurantRef.current?.()}
+            className="inline-flex h-7 items-center gap-1 rounded-full bg-[#B45309] px-2.5 text-[10px] font-bold text-white ring-1 ring-amber-200/60 shadow-sm hover:bg-[#92400E]"
+          >
+            <Coffee className="h-3.5 w-3.5" />
+            Café
+          </button>
+        )}
       </div>
 
       {controlsOpen && (

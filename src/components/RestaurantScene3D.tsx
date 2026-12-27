@@ -425,15 +425,30 @@ export default function RestaurantScene3D({
     }
   }, [phase, orderItems, selectedTableId]);
 
-  const sitAtTable = (table: TableSpot) => {
+  const instantSeatRef = useRef<TableSpot | null>(null);
+  const seatWalkElapsedRef = useRef(0);
+
+  const sitAtTable = (table: TableSpot, instant = false) => {
     setSelectedTableId(table.id);
+    seatWalkElapsedRef.current = 0;
+    if (instant) {
+      pendingSeatTableRef.current = null;
+      playerTargetRef.current = null;
+      instantSeatRef.current = table;
+      setPhase('seated');
+      setNotice(`Sentado en ${table.label}. ¡Pulsa Llamar mesera para ver la carta!`);
+      return;
+    }
     pendingSeatTableRef.current = table;
-    playerTargetRef.current = new THREE.Vector3(table.seatX, 0, table.seatZ + 0.18);
+    playerTargetRef.current = new THREE.Vector3(table.seatX, 0, table.seatZ + 0.12);
     setNotice(`Caminando a ${table.label} para sentarte…`);
   };
 
   const callWaiter = () => {
     const t = selectedTableRef.current;
+    if (phaseRef.current === 'roam') {
+      sitAtTable(t, true);
+    }
     waiterGoalRef.current.set(t.x - 0.72, 0, t.z + 0.28);
     setPhase('calling');
     setWaiterLine('¡Enseguida voy a tu mesa!');
@@ -442,7 +457,7 @@ export default function RestaurantScene3D({
       setWaiterLine('¡Sawasdee kha! ¿Qué deseas ordenar de nuestra carta hoy?');
       setPhase('ordering');
       setMenuOpen(true);
-    }, 1700);
+    }, 1100);
   };
 
   const toggleOrderItem = (item: CafeMenuItem) => {
@@ -664,13 +679,16 @@ export default function RestaurantScene3D({
       seat.userData.tableId = t.id;
       const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.06), walnut);
       back.position.set(t.seatX, 0.68, t.seatZ + 0.2);
+      back.userData.tableId = t.id;
       // Opposite chair
       const seat2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.44), olive);
       seat2.position.set(t.x, 0.46, t.z - 0.72);
+      seat2.userData.tableId = t.id;
       const back2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.06), walnut);
       back2.position.set(t.x, 0.68, t.z - 0.92);
+      back2.userData.tableId = t.id;
       scene.add(top, ped, base, vase, bud, seat, back, seat2, back2);
-      clickableTables.push(top, seat);
+      clickableTables.push(top, seat, back, seat2, back2);
     });
 
     // Dynamic dish & steam particle groups placed on the player's ordered table
@@ -726,6 +744,7 @@ export default function RestaurantScene3D({
     };
     const waiter = buildCompositeCharacter(waiterApp, 0.98);
     waiter.group.position.set(-0.35, 0, -0.55);
+    waiter.group.visible = Boolean(waiter.realisticRoot);
     scene.add(waiter.group);
 
     // Serving tray attached in front of waiter while delivering dishes
@@ -754,23 +773,30 @@ export default function RestaurantScene3D({
     const guest = buildCompositeCharacter(guestApp, 0.96);
     guest.group.position.set(DINING_TABLES[1].x, 0, DINING_TABLES[1].z - 0.72);
     guest.group.rotation.y = 0;
+    guest.group.visible = Boolean(guest.realisticRoot);
     setCharacterSeated(guest, true);
     scene.add(guest.group);
 
-    // Player Avatar
+    // Player Avatar (stay hidden until real GLB is attached!)
     const player = buildCompositeCharacter(appearanceRef.current, 1.0);
     attachPlayerMarker(player);
     player.group.position.set(0, 0, 2.5);
     player.group.rotation.y = Math.PI;
+    player.group.visible = Boolean(player.realisticRoot);
     scene.add(player.group);
 
     const onAvatarReady = () => {
       replaceCharacterAvatarModel(player, appearanceRef.current.gender);
       syncCharacterAppearance(player, appearanceRef.current);
+      player.group.visible = Boolean(player.realisticRoot);
+
       replaceCharacterAvatarModel(waiter, 'female');
       syncCharacterAppearance(waiter, waiterApp);
+      waiter.group.visible = Boolean(waiter.realisticRoot);
+
       replaceCharacterAvatarModel(guest, 'male');
       syncCharacterAppearance(guest, guestApp);
+      guest.group.visible = Boolean(guest.realisticRoot);
     };
     window.addEventListener(AVATAR_READY_EVENT, onAvatarReady);
 
@@ -864,6 +890,14 @@ export default function RestaurantScene3D({
       const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
       const dz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
 
+      if (instantSeatRef.current) {
+        const tbl = instantSeatRef.current;
+        instantSeatRef.current = null;
+        player.group.position.set(tbl.seatX, 0, tbl.seatZ);
+        player.group.rotation.y = tbl.seatRotY;
+        setCharacterSeated(player, true);
+      }
+
       if ((dx || dz) && !isSeatedPhase) {
         playerTargetRef.current = null;
         pendingSeatTableRef.current = null;
@@ -872,16 +906,19 @@ export default function RestaurantScene3D({
         player.group.rotation.y = dampAngle(player.group.rotation.y, Math.atan2(dx, dz), 11, dt);
         animateCharacterWalk(player, dt, 2.6);
       } else if (playerTargetRef.current) {
+        seatWalkElapsedRef.current += dt;
         const tgt = playerTargetRef.current;
         const delta = new THREE.Vector3(tgt.x - player.group.position.x, 0, tgt.z - player.group.position.z);
         const dist = delta.length();
-        if (dist > 0.16) {
+        const closeEnough = pendingSeatTableRef.current ? dist < 0.52 || seatWalkElapsedRef.current > 1.5 : dist < 0.16;
+        if (!closeEnough) {
           delta.normalize();
-          player.group.position.addScaledVector(delta, Math.min(dist, dt * 3.8));
+          player.group.position.addScaledVector(delta, Math.min(dist, dt * 4.6));
           player.group.rotation.y = dampAngle(player.group.rotation.y, Math.atan2(delta.x, delta.z), 10, dt);
-          animateCharacterWalk(player, dt, 2.5);
+          animateCharacterWalk(player, dt, 2.7);
         } else {
           playerTargetRef.current = null;
+          seatWalkElapsedRef.current = 0;
           if (pendingSeatTableRef.current) {
             const tbl = pendingSeatTableRef.current;
             pendingSeatTableRef.current = null;
@@ -889,7 +926,7 @@ export default function RestaurantScene3D({
             player.group.rotation.y = tbl.seatRotY;
             setCharacterSeated(player, true);
             setPhase('seated');
-            setNotice(`Sentado en ${tbl.label}. ¡Pulsa Llamar mesero para ver la carta!`);
+            setNotice(`Sentado en ${tbl.label}. ¡Pulsa Llamar mesera para ver la carta!`);
           }
           if (pendingTaskRef.current) {
             const tid = pendingTaskRef.current;
@@ -1077,14 +1114,14 @@ export default function RestaurantScene3D({
             <>
               <button
                 type="button"
-                onClick={() => sitAtTable(DINING_TABLES[0])}
+                onClick={() => sitAtTable(DINING_TABLES[0], true)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-slate-900 shadow-lg hover:bg-amber-50"
               >
                 <Coffee className="h-4 w-4 text-[#A34F2D]" /> Sentarse en mesa
               </button>
               <button
                 type="button"
-                onClick={() => { sitAtTable(DINING_TABLES[0]); window.setTimeout(callWaiter, 600); }}
+                onClick={() => { sitAtTable(DINING_TABLES[0], true); callWaiter(); }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#A34F2D] px-4 py-2 text-xs font-extrabold text-white shadow-lg"
               >
                 <BellRing className="h-4 w-4" /> Llamar mesera

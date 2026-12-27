@@ -6,7 +6,7 @@ interface LoadingScreenProps {
   avatarPercent?: number;
 }
 
-const COVER_IMAGE_URL = '/assets/aistudio/file_0000000013e4921093abb8b359f9f0ab_fbcd4c36.png';
+const COVER_IMAGE_URL = './assets/aistudio/file_0000000013e4921093abb8b359f9f0ab_fbcd4c36.png';
 const TERMS_STORAGE_KEY = 'sawasdee.termsAccepted.v1';
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPercent = 0 }) => {

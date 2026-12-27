@@ -118,28 +118,40 @@ export function isAvatarPrepared(id: RealisticAvatarId): boolean {
 }
 
 /**
- * Prepares the requested avatar (and softly warms the second lightweight gender
- * right after so switching gender or viewing remote players never glitches).
+ * Prepares BOTH rigged avatar GLBs (female and male) during the splash screen
+ * so every player, companion, waiter, and street NPC spawns directly with the
+ * real 3D model and zero ugly placeholder mannequin ever flashes on screen.
  */
 export async function prepareGameAvatars(primaryId: RealisticAvatarId): Promise<void> {
-  const effectiveId: RealisticAvatarId =
+  const effectivePrimary: RealisticAvatarId =
     primaryId === 'male' && !ENABLE_REALISTIC_MALE ? 'female' : primaryId;
-  const total = MODEL_SIZES[effectiveId];
+  const secondaryId: RealisticAvatarId = effectivePrimary === 'female' ? 'male' : 'female';
+  const ids: RealisticAvatarId[] = ENABLE_REALISTIC_MALE ? [effectivePrimary, secondaryId] : [effectivePrimary];
+  const total = ids.reduce((acc, id) => acc + MODEL_SIZES[id], 0);
+  const loadedById: Record<RealisticAvatarId, number> = { male: 0, female: 0 };
+
   publishProgress({
     loaded: 0,
     total,
     percent: 0,
-    current: 'Cargando avatar…',
+    current: 'Cargando personajes 3D…',
   });
-  await loadSource(effectiveId, (bytes) => {
-    const loaded = Math.min(total, bytes);
-    publishProgress({
-      loaded,
-      total,
-      percent: Math.min(99, Math.round((loaded / total) * 100)),
-      current: 'Cargando avatar…',
-    });
-  });
+
+  await Promise.all(
+    ids.map((id) =>
+      loadSource(id, (bytes) => {
+        loadedById[id] = Math.min(MODEL_SIZES[id], bytes);
+        const loaded = loadedById.male + loadedById.female;
+        publishProgress({
+          loaded,
+          total,
+          percent: Math.min(99, Math.round((loaded / total) * 100)),
+          current: 'Cargando personajes 3D…',
+        });
+      })
+    )
+  );
+
   publishProgress({ loaded: total, total, percent: 100, current: 'Avatar listo' });
 }
 

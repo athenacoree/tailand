@@ -23,7 +23,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: './',
-          name: 'Sawasdee Life 3D',
+          name: 'Sawasdee',
           short_name: 'Sawasdee',
           description:
             'Simulador de vida diaria, cultura, mercados y parques 3D de Tailandia con carga bajo demanda por ciudad y soporte offline.',
