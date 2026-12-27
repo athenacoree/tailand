@@ -567,11 +567,11 @@ export default function App() {
               saved = JSON.parse(localStorage.getItem('sawasdee.underworld.chapter1.v1') || 'null');
             } catch {}
             const resumeBeat = saved && Number.isInteger(saved.beat) ? Math.max(1, Math.min(5, saved.beat as number)) : 1;
-            const resumeLine = saved?.line || (saved?.outcome === 'honor'
+            const resumeLine = saved?.outcome === 'honor'
               ? 'Han: «Cumpliste tu palabra. No olvidaremos eso. Pero todavía tenemos que descubrir quién nos tendió la trampa».'
               : saved?.outcome === 'betray'
                 ? 'Mali: «Elegiste quedarte con el dinero. Ahora cada uno tendrá que decidir si vuelve a confiar en ti».'
-                : opening);
+                : saved?.line ?? opening;
             setShowSplash(false);
             setCampaignActive(true);
             setCampaignBeat(resumeBeat);
