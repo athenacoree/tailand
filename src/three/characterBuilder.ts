@@ -1121,12 +1121,12 @@ export function disposeCharacter(char: ArticulatedCharacter) {
 
 function applyRealisticSkinTint(char: ArticulatedCharacter, skinHex: string) {
   char.realisticRig?.setSkinColor(skinHex);
-  if (!char.realisticRoot || char.realisticRoot.userData.avatarId !== 'male') return;
+  if (!char.realisticRoot) return;
   char.realisticRoot.traverse((obj) => {
     if (obj instanceof THREE.Mesh && !obj.userData.sharedMaterial) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
-        if (m instanceof THREE.MeshStandardMaterial && !m.map) {
+        if (m instanceof THREE.MeshStandardMaterial && !m.map && !m.userData.bodyOutfitShader) {
           m.color.set(skinHex);
         }
       });
@@ -1177,11 +1177,12 @@ export function syncCharacterAppearance(char: ArticulatedCharacter, app: Charact
 
   char.bodyScaleY = heightS;
   char.group.scale.set(char.baseScale, char.baseScale * heightS, char.baseScale);
+  const thighS = THREE.MathUtils.clamp(app.thighScale ?? 1, 0.8, 1.32);
   char.pelvisMesh.scale.set(1.06 * hipS, 0.66, 0.76 * bodyW);
   char.torsoMesh.scale.set(bodyW * shoulderW * 0.96, 1, bodyW * 0.98);
   char.headGroup.scale.setScalar(headS);
-  char.leftLeg.scale.set(hipS * 0.92, legL, hipS * 0.92);
-  char.rightLeg.scale.set(hipS * 0.92, legL, hipS * 0.92);
+  char.leftLeg.scale.set(thighS, legL, thighS);
+  char.rightLeg.scale.set(thighS, legL, thighS);
   const shBaseX = app.gender === 'male' ? 0.22 : app.gender === 'female' ? 0.18 : 0.198;
   char.leftArm.position.x = -shBaseX * (bodyW * 0.5 + shoulderW * 0.5);
   char.rightArm.position.x = shBaseX * (bodyW * 0.5 + shoulderW * 0.5);

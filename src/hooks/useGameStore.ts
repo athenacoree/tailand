@@ -857,6 +857,62 @@ export function useGameStore() {
     [state.ownedAssetIds, state.baht, flash]
   );
 
+  const sellAsset = useCallback(
+    (assetId: string) => {
+      if (!state.ownedAssetIds.includes(assetId)) return;
+      const asset = ASSETS.find((a) => a.id === assetId);
+      if (!asset) return;
+      const resale = Math.round(asset.price * 0.78);
+      setState((prev) => ({
+        ...prev,
+        baht: prev.baht + resale,
+        ownedAssetIds: prev.ownedAssetIds.filter((id) => id !== assetId),
+        stats: applyStatDelta(prev.stats, { reputation: -2, sanuk: 4 }),
+        logs: appendLog(
+          prev.logs,
+          prev.day,
+          `Vendiste tu bien: ${asset.name}.`,
+          `+${formatBaht(resale)}`,
+          'positive'
+        ),
+      }));
+      flash(`Vendido: ${asset.name} (+${formatBaht(resale)})`, 'positive');
+    },
+    [state.ownedAssetIds, flash]
+  );
+
+  const adjustBaht = useCallback(
+    (
+      delta: number,
+      logText: string,
+      tone: LogEntry['tone'] = delta >= 0 ? 'positive' : 'neutral',
+      statsDelta?: Partial<Stats>,
+      needsDelta?: Partial<{ hunger: number; sleep: number; fatigue: number; motivation: number }>
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        baht: Math.max(0, prev.baht + Math.round(delta)),
+        stats: statsDelta ? applyStatDelta(prev.stats, statsDelta) : prev.stats,
+        needs: needsDelta
+          ? {
+              hunger: clamp(prev.needs.hunger + (needsDelta.hunger ?? 0)),
+              sleep: clamp(prev.needs.sleep + (needsDelta.sleep ?? 0)),
+              fatigue: clamp(prev.needs.fatigue + (needsDelta.fatigue ?? 0)),
+              motivation: clamp(prev.needs.motivation + (needsDelta.motivation ?? 0)),
+            }
+          : prev.needs,
+        logs: appendLog(
+          prev.logs,
+          prev.day,
+          logText,
+          delta !== 0 ? `${delta > 0 ? '+' : '-'}${formatBaht(Math.abs(delta))}` : undefined,
+          tone
+        ),
+      }));
+    },
+    []
+  );
+
   const attemptHustle = useCallback(
     (hustleId: string) => {
       const opt = HUSTLE_OPTIONS.find((h) => h.id === hustleId);
@@ -912,9 +968,89 @@ export function useGameStore() {
   );
 
   const interactContact = useCallback(
-    (contactId: string, action: 'chat' | 'gift' | 'marry' | 'adopt') => {
+    (
+      contactId: string,
+      action: 'chat' | 'gift' | 'marry' | 'adopt' | 'kiss' | 'betray' | 'intimacy' | 'apologize'
+    ) => {
       const contact = state.contacts.find((c) => c.id === contactId);
       if (!contact) return;
+
+      if (action === 'kiss') {
+        setState((prev) => ({
+          ...prev,
+          contacts: prev.contacts.map((c) =>
+            c.id === contactId ? { ...c, affinity: clamp(c.affinity + 12) } : c
+          ),
+          stats: applyStatDelta(prev.stats, { sanuk: 14, karma: 2 }),
+          logs: appendLog(
+            prev.logs,
+            prev.day,
+            `Compartiste un beso especial con ${contact.name}.`,
+            '+12 afinidad',
+            'gold'
+          ),
+        }));
+        flash(`Beso con ${contact.name} · +14 ánimo`, 'gold');
+        return;
+      }
+
+      if (action === 'intimacy') {
+        setState((prev) => ({
+          ...prev,
+          contacts: prev.contacts.map((c) =>
+            c.id === contactId ? { ...c, affinity: clamp(c.affinity + 16) } : c
+          ),
+          stats: applyStatDelta(prev.stats, { sanuk: 22, energy: -10 }),
+          logs: appendLog(
+            prev.logs,
+            prev.day,
+            `Viviste una velada romántica inolvidable junto a ${contact.name}.`,
+            '+16 afinidad',
+            'gold'
+          ),
+        }));
+        flash(`Momento romántico con ${contact.name}`, 'gold');
+        return;
+      }
+
+      if (action === 'betray') {
+        setState((prev) => ({
+          ...prev,
+          partnerId: prev.partnerId === contactId ? null : prev.partnerId,
+          contacts: prev.contacts.map((c) =>
+            c.id === contactId ? { ...c, affinity: clamp(c.affinity - 24) } : c
+          ),
+          stats: applyStatDelta(prev.stats, { sanuk: -10, karma: -12, reputation: -6 }),
+          logs: appendLog(
+            prev.logs,
+            prev.day,
+            `Traicionaste la confianza de ${contact.name}.`,
+            '-24 afinidad',
+            'warning'
+          ),
+        }));
+        flash(`Tensión con ${contact.name}`, 'warning');
+        return;
+      }
+
+      if (action === 'apologize') {
+        setState((prev) => ({
+          ...prev,
+          contacts: prev.contacts.map((c) =>
+            c.id === contactId ? { ...c, affinity: clamp(c.affinity + 14) } : c
+          ),
+          stats: applyStatDelta(prev.stats, { karma: 10, reputation: 4 }),
+          logs: appendLog(
+            prev.logs,
+            prev.day,
+            `Hiciste un wai sincero para pedir perdón a ${contact.name}.`,
+            '+10 karma',
+            'positive'
+          ),
+        }));
+        flash(`Pediste perdón con respeto (wai) a ${contact.name}`, 'positive');
+        return;
+      }
 
       if (action === 'gift') {
         const giftCost = 350;
@@ -1698,6 +1834,8 @@ export function useGameStore() {
     studySession,
     buyBusiness,
     buyAsset,
+    sellAsset,
+    adjustBaht,
     attemptHustle,
     interactContact,
     resolveEvent,

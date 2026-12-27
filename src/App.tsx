@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { ResourceDownloadPanel } from './components/ResourceDownloadPanel';
-import { DockMenuAction, DockNotification, GlassNavDock } from './components/GlassNavDock';
-import { HeaderBar } from './components/HeaderBar';
+import { InzoiHudShell, type SimSpeed } from './components/InzoiHudShell';
 import type { LocalSheetKind } from './components/LocalThingsSheet';
 import type { LightingMood } from './components/MiradorView';
 import { OfflineToast } from './components/OfflineToast';
@@ -12,6 +11,7 @@ import { MultiplayerPanel } from './components/MultiplayerPanel';
 import { useMultiplayerWorld } from './hooks/useMultiplayerWorld';
 import type { WalkSpeedMode } from './components/SceneControlsHUD';
 import { TravelTransitionOverlay } from './components/TravelTransitionOverlay';
+import { ASSETS } from './data/catalog';
 import { RegionalCityId, THAILAND_CITIES, ThailandCityId } from './data/thailandCities';
 import { getSocialClass } from './data/worldMeta';
 import { useGameStore } from './hooks/useGameStore';
@@ -23,16 +23,21 @@ import {
   LiveCityWeather,
   ThailandClockInfo,
 } from './services/thaiWeather';
-import { CityBuildingId, CityBuildingMeta, TabId } from './types/game';
-import { prepareGameAvatars } from './three/realisticAvatarLoader';
+import type { CompanionActionDef } from './three/companionAi';
+import { PURCHASABLE_LOTS } from './three/buildStudioCatalog';
+import { CityBuildingId, TabId } from './types/game';
+import { prepareGameAvatars, subscribeAvatarPreparation } from './three/realisticAvatarLoader';
+import { LoadingScreen } from './components/LoadingScreen';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
-const CityScene3D = lazy(() =>
-  import('./components/CityScene3D').then((m) => ({ default: m.CityScene3D }))
+const InzoiBangkokWorld3D = lazy(() =>
+  import('./components/InzoiBangkokWorld3D').then((m) => ({ default: m.InzoiBangkokWorld3D }))
 );
 const ParkScene3D = lazy(() => import('./components/ParkScene3D'));
 const FairgroundScene3D = lazy(() => import('./components/FairgroundScene3D'));
-const HomeInteriorScene3D = lazy(() => import('./components/HomeInteriorScene3D'));
+const DollhouseHomeScene3D = lazy(() =>
+  import('./components/DollhouseHomeScene3D').then((m) => ({ default: m.DollhouseHomeScene3D }))
+);
 const StoreScene3D = lazy(() => import('./components/StoreScene3D'));
 const RestaurantScene3D = lazy(() => import('./components/RestaurantScene3D'));
 const UniversityCampusScene3D = lazy(() => import('./components/UniversityCampusScene3D'));
@@ -40,8 +45,11 @@ const RegionalCityScene3D = lazy(() => import('./components/RegionalCityScene3D'
 const BuildStudio3D = lazy(() =>
   import('./components/BuildStudio3D').then((m) => ({ default: m.BuildStudio3D }))
 );
-const AvatarBubbleEditor = lazy(() =>
-  import('./components/AvatarBubbleEditor').then((m) => ({ default: m.AvatarBubbleEditor }))
+const InzoiCharacterStudio = lazy(() =>
+  import('./components/InzoiCharacterStudio').then((m) => ({ default: m.InzoiCharacterStudio }))
+);
+const PropertiesMarketSheet = lazy(() =>
+  import('./components/PropertiesMarketSheet').then((m) => ({ default: m.PropertiesMarketSheet }))
 );
 
 // Lazy-loaded UI views, modals & phone so only what you open downloads
@@ -53,9 +61,6 @@ const CityView = lazy(() =>
 );
 const CareerView = lazy(() =>
   import('./components/CareerView').then((m) => ({ default: m.CareerView }))
-);
-const WardrobeView = lazy(() =>
-  import('./components/WardrobeView').then((m) => ({ default: m.WardrobeView }))
 );
 const FinanceCivicView = lazy(() =>
   import('./components/FinanceCivicView').then((m) => ({ default: m.FinanceCivicView }))
@@ -117,6 +122,8 @@ export default function App() {
     takeShortCourse,
     buyBusiness,
     buyAsset,
+    sellAsset,
+    adjustBaht,
     attemptHustle,
     interactContact,
     resolveEvent,
@@ -135,20 +142,36 @@ export default function App() {
     resetLife,
     exportSave,
     importSave,
-    updateDockPrefs,
   } = useGameStore();
 
-  // Preload optimized rigged avatars in the background without blocking or remounting scenes.
+  // Splash loading screen state backed by real avatar GLB preload progress
+  const [showSplash, setShowSplash] = useState(true);
+  const [avatarLoadPct, setAvatarLoadPct] = useState(0);
+
   useEffect(() => {
+    const unsub = subscribeAvatarPreparation((p) => setAvatarLoadPct(p.percent));
     const gender = state.appearance.gender === 'female' ? 'female' : 'male';
     void prepareGameAvatars(gender).catch((error: unknown) =>
       console.warn('[Sawasdee] Avatar 3D opcional no disponible; se mantiene el modelo ligero.', error)
     );
+    return unsub;
   }, [state.appearance.gender]);
 
   // Spawn directly in Bangkok city map so the avatar, streets, and landmarks are visible right away.
   const [activeScene, setActiveScene] = useState<'city' | 'regional' | 'park' | 'fairground' | 'home' | 'store' | 'restaurant' | 'university' | 'builder'>('city');
-  const [avatarBubbleOpen, setAvatarBubbleOpen] = useState(false);
+  const [studioMode, setStudioMode] = useState<'closed' | 'ingame' | 'onboarding'>('closed');
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [simSpeed, setSimSpeed] = useState<SimSpeed>(1);
+  const [moodLabel, setMoodLabel] = useState('Tranquilo');
+  const [moodColor, setMoodColor] = useState('#22c55e');
+  const [companionTrust, setCompanionTrust] = useState<number>(() => {
+    try {
+      const raw = Number(localStorage.getItem('sawasdee.companionTrust.v1'));
+      return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 18;
+    } catch {
+      return 18;
+    }
+  });
   const [activeLotId, setActiveLotId] = useState('lot_villa_moderna');
   const [ownedLotIds, setOwnedLotIds] = useState<string[]>(() => {
     try {
@@ -158,15 +181,135 @@ export default function App() {
       return ['lot_villa_moderna'];
     }
   });
+  const [rentedLotIds, setRentedLotIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sawasdee.rentedLots.v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [rentedAssetIds, setRentedAssetIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sawasdee.rentedAssets.v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const persistList = (key: string, next: string[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  };
+
   const handleBuyLot = (lotId: string, price: number): boolean => {
     if (ownedLotIds.includes(lotId)) return true;
     if (state.baht < price) return false;
+    const lotName = PURCHASABLE_LOTS.find((l) => l.id === lotId)?.name ?? 'Terreno';
+    adjustBaht(-price, `Compraste el terreno «${lotName}».`, 'gold', { reputation: 8, sanuk: 10 });
     const next = [...ownedLotIds, lotId];
     setOwnedLotIds(next);
-    try {
-      localStorage.setItem('sawasdee.ownedLots.v1', JSON.stringify(next));
-    } catch {}
+    persistList('sawasdee.ownedLots.v1', next);
     return true;
+  };
+
+  const handleSellLot = (lotId: string, refund: number) => {
+    if (!ownedLotIds.includes(lotId)) return;
+    const lotName = PURCHASABLE_LOTS.find((l) => l.id === lotId)?.name ?? 'Terreno';
+    adjustBaht(refund, `Vendiste tu terreno «${lotName}».`, 'positive', { reputation: -2 });
+    const nextOwned = ownedLotIds.filter((id) => id !== lotId);
+    const nextRented = rentedLotIds.filter((id) => id !== lotId);
+    setOwnedLotIds(nextOwned);
+    setRentedLotIds(nextRented);
+    persistList('sawasdee.ownedLots.v1', nextOwned);
+    persistList('sawasdee.rentedLots.v1', nextRented);
+  };
+
+  const handleToggleRentLot = (lotId: string) => {
+    const next = rentedLotIds.includes(lotId)
+      ? rentedLotIds.filter((id) => id !== lotId)
+      : [...rentedLotIds, lotId];
+    setRentedLotIds(next);
+    persistList('sawasdee.rentedLots.v1', next);
+  };
+
+  const handleToggleRentAsset = (assetId: string) => {
+    const next = rentedAssetIds.includes(assetId)
+      ? rentedAssetIds.filter((id) => id !== assetId)
+      : [...rentedAssetIds, assetId];
+    setRentedAssetIds(next);
+    persistList('sawasdee.rentedAssets.v1', next);
+  };
+
+  const handleSellAsset = (assetId: string) => {
+    sellAsset(assetId);
+    if (rentedAssetIds.includes(assetId)) {
+      const next = rentedAssetIds.filter((id) => id !== assetId);
+      setRentedAssetIds(next);
+      persistList('sawasdee.rentedAssets.v1', next);
+    }
+  };
+
+  const handleAdvanceDayWithRent = () => {
+    const lotRent = rentedLotIds.reduce((sum, id) => {
+      const l = PURCHASABLE_LOTS.find((item) => item.id === id);
+      return sum + (l ? Math.max(380, Math.round(l.price * 0.035)) : 0);
+    }, 0);
+    const assetRent = rentedAssetIds.reduce((sum, id) => {
+      const a = ASSETS.find((item) => item.id === id);
+      return sum + (a && state.ownedAssetIds.includes(id) ? Math.max(450, Math.round(a.price * 0.04)) : 0);
+    }, 0);
+    const totalRent = lotRent + assetRent;
+    advanceDay();
+    if (totalRent > 0) {
+      adjustBaht(totalRent, `Ingresos diarios por alquileres de tus propiedades y lotes.`, 'gold');
+    }
+  };
+
+  const handleCompanionAction = (action: CompanionActionDef, partnerName: string) => {
+    const nextTrust = Math.max(0, Math.min(100, companionTrust + action.trustDelta));
+    setCompanionTrust(nextTrust);
+    try {
+      localStorage.setItem('sawasdee.companionTrust.v1', String(nextTrust));
+    } catch {}
+    const cost = action.costBaht ? -action.costBaht : 0;
+    const tone = action.id === 'betray' ? 'warning' : action.id === 'marry' || action.id === 'intimacy' ? 'gold' : 'positive';
+    const summary =
+      action.id === 'marry'
+        ? `Ceremonia wai de boda junto a ${partnerName}.`
+        : action.id === 'betray'
+          ? `Traicionaste la confianza de ${partnerName}.`
+          : action.id === 'apologize'
+            ? `Pediste perdón con un wai sincero a ${partnerName}.`
+            : `${action.label} con ${partnerName}.`;
+    adjustBaht(cost, summary, tone, { sanuk: action.sanukDelta });
+    setMoodLabel(action.moodResult);
+    setMoodColor(
+      action.id === 'betray'
+        ? '#f43f5e'
+        : action.id === 'kiss' || action.id === 'intimacy' || action.id === 'marry'
+          ? '#ec4899'
+          : '#22c55e'
+    );
+  };
+
+  const handlePickpocketOutcome = (caught: boolean, amount: number) => {
+    if (caught) {
+      adjustBaht(200, 'Atrapaste al ladrón y la policía recuperó tu dinero (+200 ฿).', 'positive', {
+        reputation: 6,
+        sanuk: 10,
+      });
+      setMoodLabel('Valiente');
+      setMoodColor('#0ea5e9');
+    } else {
+      adjustBaht(-amount, `Un ladrón huyó con ${amount} ฿ por el callejón.`, 'warning', {
+        sanuk: -10,
+      });
+      setMoodLabel('Asustado');
+      setMoodColor('#f59e0b');
+    }
   };
   const [activeCityId, setActiveCityId] = useState<ThailandCityId>('bangkok');
   const [homeState, setHomeState] = useState<{ kind: 'house' | 'condo'; title: string }>({
@@ -174,7 +317,6 @@ export default function App() {
     title: 'Casa Tropical Moderna',
   });
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
-  const [restaurantOpen, setRestaurantOpen] = useState(false);
   const [resourceDownloadsOpen, setResourceDownloadsOpen] = useState(false);
   const [focusBuildingId, setFocusBuildingId] = useState<CityBuildingId | null>(null);
   const [showNewLife, setShowNewLife] = useState(false);
@@ -184,14 +326,13 @@ export default function App() {
   const [phoneLoaded, setPhoneLoaded] = useState(false);
   const [policeDispatchId, setPoliceDispatchId] = useState(0);
   const [policeDismissId, setPoliceDismissId] = useState(0);
-  const [lastSeenLogCount, setLastSeenLogCount] = useState<number>(state.logs.length);
   const [lightingMood, setLightingMood] = useState<LightingMood>(() => getThailandClockInfo().dayPhase);
   const [rainEnabled, setRainEnabled] = useState(false);
   const [autoWeather, setAutoWeather] = useState(true);
   const [ambienceEnabled, setAmbienceEnabled] = useState(false);
   const [thaiClock, setThaiClock] = useState<ThailandClockInfo>(() => getThailandClockInfo());
   const [liveWeather, setLiveWeather] = useState<LiveCityWeather>(() => getFallbackWeather('bangkok'));
-  const [speedMode, setSpeedMode] = useState<WalkSpeedMode>('fast');
+  const speedMode: WalkSpeedMode = simSpeed === 0 ? 'calm' : simSpeed >= 3 ? 'run' : 'fast';
   const [travelState, setTravelState] = useState<{
     from: ThailandCityId;
     to: ThailandCityId;
@@ -312,24 +453,6 @@ export default function App() {
     setActiveScene('city');
   };
 
-  const handleSelectBuilding = (building: CityBuildingMeta) => {
-    setFocusBuildingId(building.id);
-    if (building.actionTarget === 'enter_restaurant') {
-      setActiveSheet(null);
-      setActiveScene('restaurant');
-      return;
-    }
-    if (building.actionTarget === 'enter_university') {
-      enterUniversityRoom();
-      return;
-    }
-    if (building.actionTarget === 'enter_park') {
-      enterParkRoom();
-      return;
-    }
-    setActiveSheet(building.actionTarget);
-  };
-
   const handleNavigateTab = (tab: TabId) => {
     if (tab === 'world') setActiveSheet(null);
     else if (tab === 'home') setActiveSheet('overview');
@@ -341,65 +464,24 @@ export default function App() {
     setActiveSheet(null);
   };
 
-  const handleMenuAction = (action: DockMenuAction) => {
-    if (action === 'resources') {
-      setResourceDownloadsOpen(true);
-      return;
+  // Redirect any legacy wardrobe sheet trigger straight into the single new Character Studio.
+  useEffect(() => {
+    if (activeSheet === 'wardrobe') {
+      setActiveSheet(null);
+      setStudioMode('ingame');
     }
-    if (action === 'nextDay') {
-      advanceDay();
-      return;
-    }
-    if (action === 'enter_park') {
-      enterParkRoom();
-      return;
-    }
-    if (action === 'enter_store') {
-      enterStoreRoom();
-      return;
-    }
-    if (action === 'enter_university') {
-      enterUniversityRoom();
-      return;
-    }
-    setActiveSheet(action);
-  };
+  }, [activeSheet]);
 
-  const notifications = useMemo<DockNotification[]>(() => {
-    const list: DockNotification[] = [];
-    if (state.pendingEvent) {
-      list.push({
-        id: 'notif_pending_event',
-        title: 'Decisión pendiente',
-        subtitle: state.pendingEvent.title,
-        tone: 'warning',
-      });
+  // Keep unused focusBuildingId synced cleanly if user taps a building from the MiniMap / Phone.
+  useEffect(() => {
+    if (!focusBuildingId) return;
+    if (focusBuildingId === 'university') enterUniversityRoom();
+    else if (focusBuildingId === 'park') enterParkRoom();
+    else if (focusBuildingId === 'restaurant') {
+      setActiveSheet(null);
+      setActiveScene('restaurant');
     }
-    if (remittanceReadyInSec === 0) {
-      list.push({
-        id: 'notif_remittance',
-        title: 'Transferencia lista',
-        subtitle: `Toca para recibir apoyo de ${state.profile.familySender}.`,
-        tone: 'gold',
-        onClick: claimRemittance,
-      });
-    }
-    for (const log of state.logs.slice(0, 3)) {
-      list.push({
-        id: log.id,
-        title: `Día ${log.day}${log.deltaLabel ? ` · ${log.deltaLabel}` : ''}`,
-        subtitle: log.text,
-        tone: log.tone === 'warning' ? 'warning' : log.tone === 'gold' ? 'gold' : 'positive',
-        onClick: () => setActiveSheet('overview'),
-      });
-    }
-    return list.slice(0, 3);
-  }, [state.pendingEvent, state.logs, state.profile.familySender, remittanceReadyInSec, claimRemittance]);
-
-  const unreadCount =
-    (state.pendingEvent ? 1 : 0) +
-    (remittanceReadyInSec === 0 ? 1 : 0) +
-    Math.max(0, state.logs.length - lastSeenLogCount);
+  }, [focusBuildingId]);
 
   const isLocalSheet =
     activeSheet === 'cafe' ||
@@ -450,6 +532,12 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#DCEFF2]">
+      {showSplash && (
+        <LoadingScreen
+          avatarPercent={avatarLoadPct}
+          onFinish={() => setShowSplash(false)}
+        />
+      )}
       <PWAUpdateNotice />
       {onlinePanelOpen && <SawasdeeOnlinePanel gameState={state} onImportSave={importSave} onClose={() => setOnlinePanelOpen(false)} />}
       <MultiplayerPanel
@@ -483,24 +571,44 @@ export default function App() {
               </div>
             }
           >
-            <CityScene3D
+            <InzoiBangkokWorld3D
               key="city-room"
               appearance={state.appearance}
               playerName={state.profile.name}
+              baht={state.baht}
               lightingMood={lightingMood}
               rainEnabled={rainEnabled}
-              liveWeather={liveWeather}
-              thaiClock={thaiClock}
-              speedMode={speedMode}
-              onSelectBuilding={handleSelectBuilding}
-              focusBuildingId={focusBuildingId}
-              holdingPhone={phoneOpen}
-              policeDispatchId={policeDispatchId}
-              policeDismissId={policeDismissId}
-              onOpenMiniMap={openMiniMap}
-              onTapPlayer={() => setAvatarBubbleOpen((v) => !v)}
-              onOpenBuilder={() => setActiveScene('builder')}
-              remotePlayers={visibleCityPlayers}
+              simSpeed={simSpeed}
+              companionTrust={companionTrust}
+              onCompanionAction={handleCompanionAction}
+              onPickpocketOutcome={handlePickpocketOutcome}
+              onTapPlayer={() => setStudioMode('ingame')}
+              onEnterHome={() => enterHomeRoom('house', 'Casa Tropical Moderna')}
+              onEnterUniversity={enterUniversityRoom}
+              onEnterStore={enterStoreRoom}
+              onEnterRestaurant={() => {
+                setActiveSheet(null);
+                setActiveScene('restaurant');
+              }}
+              onWantedOutcome={(outcome, fine) => {
+                if (outcome === 'arrest') {
+                  adjustBaht(-fine, `Multa policial en Bangkok (-${fine} ฿).`, 'warning', { karma: -8, reputation: -6 });
+                  setMoodLabel('Arrestado');
+                  setMoodColor('#ef4444');
+                } else {
+                  adjustBaht(0, '¡Escapaste de una persecución policial en Bangkok!', 'gold', { sanuk: 10 });
+                  setMoodLabel('Adrenalina');
+                  setMoodColor('#f59e0b');
+                }
+              }}
+              onNpcSpend={(amount, note) => {
+                adjustBaht(-amount, note, 'positive', { karma: 4, reputation: 3, sanuk: 6 });
+              }}
+              onOpenMiniMap={() => openMiniMap('bangkok')}
+              onMoodChange={(label, color) => {
+                setMoodLabel(label);
+                setMoodColor(color);
+              }}
               onPlayerPosition={multiplayer.publishPosition}
             />
           </Suspense>
@@ -579,6 +687,19 @@ export default function App() {
               key="restaurant-room"
               currentJobId={state.currentJobId}
               appearance={state.appearance}
+              baht={state.baht}
+              hunger={state.needs.hunger}
+              onPayAndEat={(totalCost, hungerRelief, energyGain, sanukGain, summary) => {
+                adjustBaht(
+                  -totalCost,
+                  `Comiste en Krua Siam & Café: ${summary}.`,
+                  'positive',
+                  { energy: energyGain, sanuk: sanukGain },
+                  { hunger: -hungerRelief }
+                );
+                setMoodLabel('Satisfecho');
+                setMoodColor('#22c55e');
+              }}
               onCompleteWork={workShift}
               onExitToCity={exitParkRoom}
             />
@@ -653,126 +774,133 @@ export default function App() {
               </div>
             }
           >
-            <HomeInteriorScene3D
+            <DollhouseHomeScene3D
               key={`home-room-${homeState.kind}`}
-              kind={homeState.kind}
-              title={homeState.title}
               appearance={state.appearance}
               playerName={state.profile.name}
-              ownedOutfitIds={state.ownedOutfitIds}
-              baht={state.baht}
-              speedMode={speedMode}
-              holdingPhone={phoneOpen}
+              lightingMood={lightingMood}
               onExitHome={exitParkRoom}
-              onOpenStore={enterStoreRoom}
-              onBuyOrEquipOutfit={buyOrEquipOutfit}
+              onOpenStudio={() => setStudioMode('ingame')}
+              onOpenBuilder={() => setActiveScene('builder')}
             />
           </Suspense>
         )}
       </div>
 
-      {/* Tap-on-avatar compact floating bubble customizer (keeps 3D avatar centered & visible) */}
-      {avatarBubbleOpen && activeScene !== 'builder' && !activeSheet && (
-        <Suspense fallback={null}>
-          <AvatarBubbleEditor
+      {/* Full-Screen inZOI-style Character Studio (opened on tap-avatar, wardrobe, header, or new life) */}
+      {studioMode !== 'closed' && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#d4beaa] text-sm font-bold text-slate-900">
+              Abriendo Estudio 3D de Personaje…
+            </div>
+          }
+        >
+          <InzoiCharacterStudio
             appearance={state.appearance}
             baht={state.baht}
             ownedOutfitIds={state.ownedOutfitIds}
             ownedAccessoryIds={state.ownedAccessoryIds}
-            onChange={(patch) => updateAppearance(patch)}
+            displayName={state.profile.name}
+            mode={studioMode}
+            onSaveAppearance={(next) => updateAppearance(next)}
             onBuyOrEquipOutfit={buyOrEquipOutfit}
             onBuyOrEquipAccessory={buyOrEquipAccessory}
-            onClose={() => setAvatarBubbleOpen(false)}
+            onClose={() => setStudioMode('closed')}
           />
         </Suspense>
       )}
 
-      {/* Restaurant opens as a compact city-style sheet, keeping the 3D city behind it. */}
-      {restaurantOpen && activeScene === 'city' && (
-        <div
-          className="fixed inset-0 z-30 flex items-end justify-center bg-slate-900/28 pt-14 sm:items-center sm:p-6 sm:pt-16"
-          onClick={() => setRestaurantOpen(false)}
-        >
-          <div
-            className="anim-sheet sheet-shell flex max-h-[calc(100dvh-76px)] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl sm:max-h-[calc(100dvh-110px)] sm:rounded-3xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-900/6 bg-white/90 px-5 py-3">
-              <div className="min-w-0">
-                <h2 className="truncate text-base font-bold text-slate-900">Krua Siam · Restaurante</h2>
-                <p className="text-xs text-slate-500">Bangkok · Vista 3D del local</p>
-              </div>
-              <button type="button" onClick={() => setRestaurantOpen(false)} aria-label="Cerrar restaurante" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900/5 text-slate-600 hover:bg-slate-900/10">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="h-[min(72dvh,720px)] min-h-[420px] w-full">
-              <Suspense fallback={<div className="flex h-full items-center justify-center bg-[#F2E7D5] text-sm font-semibold text-[#8B452C]">Abriendo Krua Siam 3D…</div>}>
-                <RestaurantScene3D
-                  key="restaurant-sheet"
-                  currentJobId={state.currentJobId}
-                  appearance={state.appearance}
-                  onCompleteWork={workShift}
-                  onExitToCity={() => setRestaurantOpen(false)}
-                />
-              </Suspense>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Properties, Rent & Resale Market */}
+      <Suspense fallback={null}>
+        <PropertiesMarketSheet
+          open={propertiesOpen}
+          baht={state.baht}
+          ownedAssetIds={state.ownedAssetIds}
+          ownedLots={ownedLotIds}
+          rentedLots={rentedLotIds}
+          rentedAssetIds={rentedAssetIds}
+          onClose={() => setPropertiesOpen(false)}
+          onBuyAsset={buyAsset}
+          onSellAsset={handleSellAsset}
+          onToggleRentAsset={handleToggleRentAsset}
+          onBuyLot={handleBuyLot}
+          onSellLot={handleSellLot}
+          onToggleRentLot={handleToggleRentLot}
+          onEnterHome={() => enterHomeRoom('house', 'Casa Tropical Moderna')}
+          onOpenLotBuilder={(lotId) => {
+            setActiveLotId(lotId);
+            setActiveScene('builder');
+          }}
+        />
+      </Suspense>
 
-      {/* iOS-style floating bubble top HUD with 3-dot quick panel (Clima, Velocidad, Tienda, iPhone 18) */}
-      <HeaderBar
-        baht={state.baht}
-        day={state.day}
-        socialClassLabel={
-          activeScene === 'home'
-            ? homeState.kind === 'condo'
-              ? 'Apartamento 3D'
-              : 'Casa 3D'
-            : activeScene === 'university'
-              ? 'Chula Univ. 3D'
-              : activeScene === 'store'
-                ? 'Tienda y Autos'
-                : activeScene === 'fairground'
-                  ? 'Feria 3D'
-                  : activeScene === 'park'
-                    ? 'Parque 3D'
-                    : activeScene === 'regional'
-                      ? `${currentCityMeta.nameEs} 3D`
-                      : socialClass.current.label
-        }
-        onAdvanceDay={advanceDay}
-        overWebGL={!activeSheet}
-        lightingMood={lightingMood}
-        onChangeLightingMood={(m) => {
-          setAutoWeather(false);
-          setLightingMood(m);
-        }}
-        rainEnabled={rainEnabled}
-        onToggleRain={() => {
-          setAutoWeather(false);
-          setRainEnabled((v) => !v);
-        }}
-        liveWeather={liveWeather}
-        thaiClock={thaiClock}
-        autoWeather={autoWeather}
-        onToggleAutoWeather={() => setAutoWeather((v) => !v)}
-        ambienceEnabled={ambienceEnabled}
-        onToggleAmbience={() => setAmbienceEnabled((v) => !v)}
-        cityLabel={currentCityMeta.nameEs}
-        showLightingControls={activeScene !== 'home' && activeScene !== 'store'}
-        speedMode={speedMode}
-        onChangeSpeedMode={setSpeedMode}
-        onOpenPhone={() => {
-          setPhoneLoaded(true);
-          setPhoneOpen(true);
-        }}
-        onOpenStore={enterStoreRoom}
-        onOpenMiniMap={openMiniMap}
-        phoneActive={phoneOpen}
-        isHomeScene={activeScene === 'home'}
-      />
+      {/* Unified minimal inZOI HUD with live character portrait, speed bar, & subtle portrait hint */}
+      {studioMode === 'closed' && activeScene !== 'builder' && (
+        <InzoiHudShell
+          appearance={state.appearance}
+          playerName={state.profile.name}
+          moodLabel={moodLabel}
+          moodColor={moodColor}
+          baht={state.baht}
+          day={state.day}
+          cityLabel={
+            activeScene === 'home'
+              ? 'Mi Casa (Sin Techo)'
+              : activeScene === 'university'
+                ? 'Universidad Chula'
+                : activeScene === 'store'
+                  ? 'Tienda y Autos'
+                  : activeScene === 'fairground'
+                    ? 'Feria 3D'
+                    : activeScene === 'park'
+                      ? 'Parque Lumpini'
+                      : activeScene === 'restaurant'
+                        ? 'Krua Siam'
+                        : activeScene === 'regional'
+                          ? currentCityMeta.nameEs
+                          : 'Bangkok · Siam'
+          }
+          isHomeScene={activeScene === 'home'}
+          lightingMood={lightingMood}
+          rainEnabled={rainEnabled}
+          ambienceEnabled={ambienceEnabled}
+          liveWeather={liveWeather}
+          thaiClock={thaiClock}
+          simSpeed={simSpeed}
+          lifeNeeds={state.needs}
+          onChangeSimSpeed={setSimSpeed}
+          onAdvanceDay={handleAdvanceDayWithRent}
+          onChangeLightingMood={(m) => {
+            setAutoWeather(false);
+            setLightingMood(m);
+          }}
+          onToggleRain={() => {
+            setAutoWeather(false);
+            setRainEnabled((v) => !v);
+          }}
+          onToggleAmbience={() => setAmbienceEnabled((v) => !v)}
+          onOpenMiniMap={() => openMiniMap('bangkok')}
+          onOpenStudio={() => setStudioMode('ingame')}
+          onOpenHome={() => enterHomeRoom('house', 'Casa Tropical Moderna')}
+          onExitHome={exitParkRoom}
+          onOpenPhone={() => {
+            setPhoneLoaded(true);
+            setPhoneOpen(true);
+          }}
+          onOpenStore={enterStoreRoom}
+          onOpenProperties={() => setPropertiesOpen(true)}
+          onOpenBuilder={() => setActiveScene('builder')}
+          onOpenSocial={() => setActiveSheet('social')}
+          onOpenAccount={() => setOnlinePanelOpen(true)}
+          onOpenMultiplayer={() => setMultiplayerOpen(true)}
+          onOpenUniversity={enterUniversityRoom}
+          onOpenPark={enterParkRoom}
+          onOpenResources={() => setResourceDownloadsOpen(true)}
+          onRest={restAtHome}
+          onSleep={sleepAtHome}
+        />
+      )}
 
       <OfflineToast />
 
@@ -927,15 +1055,6 @@ export default function App() {
                 />
               )}
 
-              {activeSheet === 'wardrobe' && (
-                <WardrobeView
-                  state={state}
-                  onUpdateAppearance={updateAppearance}
-                  onBuyOrEquipOutfit={buyOrEquipOutfit}
-                  onBuyOrEquipAccessory={buyOrEquipAccessory}
-                />
-              )}
-
               {(activeSheet === 'bank' ||
                 activeSheet === 'government' ||
                 activeSheet === 'hospital') && (
@@ -954,6 +1073,10 @@ export default function App() {
                 <SocialView
                   state={state}
                   onInteract={interactContact}
+                  onTriggerCinematic={() => {
+                    setActiveSheet(null);
+                    setActiveScene('city');
+                  }}
                   onAttemptHustle={attemptHustle}
                   onExportSave={exportSave}
                   onImportSave={importSave}
@@ -1011,23 +1134,7 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Single compact translucent bar with status, notifications & 3 floating bubbles menu */}
-      <GlassNavDock
-        onSelectMenuAction={handleMenuAction}
-        notifications={notifications}
-        unreadCount={unreadCount}
-        onMarkNotificationsRead={() => setLastSeenLogCount(state.logs.length)}
-        dockPosition={state.dockPrefs.position === 'left' || state.dockPrefs.position === 'right' ? 'left' : 'bottom'}
-        onChangeDockPosition={(position) => updateDockPrefs({ position })}
-        lifeNeeds={state.needs}
-        day={state.day}
-        onRest={restAtHome}
-        onSleep={sleepAtHome}
-        onOpenAccount={() => setOnlinePanelOpen(true)}
-        onOpenMultiplayer={() => setMultiplayerOpen(true)}
-        onlineCount={multiplayer.players.length + (multiplayer.session ? 1 : 0)}
-        multiplayerConnected={multiplayer.status === 'connected'}
-      />
+
 
       {state.pendingEvent && (
         <Suspense fallback={null}>
@@ -1039,7 +1146,11 @@ export default function App() {
         <Suspense fallback={null}>
           <NewLifeModal
             onClose={() => setShowNewLife(false)}
-            onStart={(bgId, customName) => resetLife(bgId, customName)}
+            onStart={(bgId, customName) => {
+              resetLife(bgId, customName);
+              setShowNewLife(false);
+              setStudioMode('onboarding');
+            }}
           />
         </Suspense>
       )}

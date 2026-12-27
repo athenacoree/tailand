@@ -68,6 +68,8 @@ interface CityScene3DProps {
   onOpenMiniMap?: (tab?: 'thailand' | 'bangkok') => void;
   onTapPlayer?: () => void;
   onOpenBuilder?: () => void;
+  onOpenActions?: () => void;
+  onOpenProperties?: () => void;
   remotePlayers?: WorldPlayer[];
   onPlayerPosition?: (x: number, z: number, rotation: number) => void;
 }
@@ -95,6 +97,8 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
   onOpenMiniMap,
   onTapPlayer,
   onOpenBuilder,
+  onOpenActions,
+  onOpenProperties,
   remotePlayers = [],
   onPlayerPosition,
 }) => {
@@ -1033,15 +1037,15 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
         />
       )}
 
-      {/* Real Thailand Multi-City Mini-Map Trigger + Barrios + Chula 3D */}
-      <div className="fixed top-[56px] left-2 z-20 flex flex-wrap items-center gap-1.5 sm:top-[68px]">
+      {/* Unified Frosted Bubble Quick Bar: Map + Barrios + Chula 3D + Construir + Escenas + Propiedades */}
+      <div className="fixed top-[56px] left-2 z-20 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-1.5 sm:top-[68px]">
         <button
           type="button"
           onClick={() => {
             if (onOpenMiniMap) onOpenMiniMap('thailand');
             else setCityPickerOpen(true);
           }}
-          className="nav-pill-glass tap-spring inline-flex min-h-[30px] items-center gap-1.5 rounded-full px-3 text-[10.5px] font-bold text-slate-900 shadow-sm hover:bg-white"
+          className="bubble-pill tap-spring inline-flex h-[32px] items-center gap-1.5 rounded-full px-3 text-[10.5px] font-bold whitespace-nowrap"
         >
           <MapPin className="h-3.5 w-3.5 text-[#0B6E69]" />
           <span>Bangkok · กรุงเทพฯ</span>
@@ -1050,7 +1054,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           <button
             type="button"
             onClick={() => onOpenMiniMap('bangkok')}
-            className="nav-pill-glass tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[10px] font-bold text-[#0B6E69] shadow-sm hover:bg-white"
+            className="bubble-pill tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold text-[#0B6E69] whitespace-nowrap"
           >
             <span>Barrios</span>
           </button>
@@ -1061,7 +1065,7 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
             const chula = CITY_BUILDINGS.find((b) => b.id === 'university');
             if (chula) onSelectBuilding(chula);
           }}
-          className="tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full bg-[#DE5B8D] px-2.5 text-[10px] font-bold text-white shadow hover:bg-[#C64576]"
+          className="bubble-pill-rose tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold whitespace-nowrap"
         >
           <GraduationCap className="h-3.5 w-3.5" />
           <span>Chula 3D</span>
@@ -1070,13 +1074,31 @@ export const CityScene3D: React.FC<CityScene3DProps> = ({
           <button
             type="button"
             onClick={onOpenBuilder}
-            className="tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full bg-[#0B6E69] px-2.5 text-[10px] font-bold text-white shadow hover:bg-[#095955]"
+            className="bubble-pill-primary tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold whitespace-nowrap"
           >
-            <span>Construir · Lotes</span>
+            <span>Construir</span>
+          </button>
+        )}
+        {onOpenProperties && (
+          <button
+            type="button"
+            onClick={onOpenProperties}
+            className="bubble-pill-gold tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold whitespace-nowrap"
+          >
+            <span>Propiedades</span>
+          </button>
+        )}
+        {onOpenActions && (
+          <button
+            type="button"
+            onClick={onOpenActions}
+            className="bubble-pill-rose tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold whitespace-nowrap"
+          >
+            <span>Escenas</span>
           </button>
         )}
         {landmarkLabel && (
-          <span className="nav-pill-glass inline-flex min-h-[28px] items-center rounded-full px-2.5 text-[10px] font-semibold text-[#0B6E69]">
+          <span className="bubble-pill inline-flex h-[30px] items-center rounded-full px-2.5 text-[10px] font-semibold text-[#0B6E69]">
             {landmarkLabel}
           </span>
         )}

@@ -37,29 +37,83 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean modern luminous frosted bar & independent transparent floating bubbles */
-.nav-pill-glass {
+/* Clean unified luminous frosted glass system — identical across ALL bars, docks & pills */
+.nav-pill-glass,
+.bubble-bar {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(242, 249, 251, 0.72) 100%
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(241, 248, 250, 0.78) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 12px 32px -12px rgba(10, 48, 56, 0.24),
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 5px rgba(11, 110, 105, 0.05);
+}
+
+.bubble-pill {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(238, 247, 249, 0.76) 100%
   );
   border: 1px solid rgba(255, 255, 255, 0.92);
+  color: #0f172a;
   box-shadow:
-    0 14px 36px -14px rgba(10, 48, 56, 0.24),
-    0 2px 8px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -2px 6px rgba(11, 110, 105, 0.06);
+    0 8px 20px -10px rgba(10, 48, 56, 0.24),
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.bubble-pill:hover {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(243, 250, 252, 0.9) 100%
+  );
+  box-shadow:
+    0 10px 24px -10px rgba(10, 48, 56, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.bubble-pill-primary {
+  background: linear-gradient(155deg, #0d827c 0%, #0b6e69 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  box-shadow:
+    0 10px 24px -10px rgba(11, 110, 105, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.bubble-pill-gold {
+  background: linear-gradient(155deg, #d89b2b 0%, #b97d14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  box-shadow:
+    0 10px 24px -10px rgba(185, 125, 20, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.bubble-pill-rose {
+  background: linear-gradient(155deg, #e76c99 0%, #cb4a7c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  box-shadow:
+    0 10px 24px -10px rgba(203, 74, 124, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 /* Transparent visible independent floating balloon/bubble item */
 .float-bubble {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.76) 0%,
-    rgba(235, 247, 249, 0.62) 100%
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(235, 247, 249, 0.68) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   box-shadow:
     0 10px 26px -10px rgba(10, 48, 56, 0.28),
     0 2px 6px rgba(15, 23, 42, 0.06),
@@ -71,8 +125,8 @@
 .float-bubble:hover {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(241, 250, 251, 0.82) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(241, 250, 251, 0.86) 100%
   );
   transform: translate3d(-3px, 0, 0) scale(1.015);
 }
@@ -115,6 +169,37 @@
 .pb-safe-dock {
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0.85rem));
 }
+
+@keyframes lotusSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes shimmerBar {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes cinemaFloat {
+  0% { transform: translate3d(0, 12px, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift-x, 12px), -120px, 0) scale(1.18); opacity: 0; }
+}
+
+@keyframes sirenFlash {
+  0%, 49% { opacity: 0.34; background: radial-gradient(circle at 20% 50%, rgba(239,68,68,0.65), transparent 55%); }
+  50%, 100% { opacity: 0.34; background: radial-gradient(circle at 80% 50%, rgba(59,130,246,0.65), transparent 55%); }
+}
+
+.anim-lotus { animation: lotusSpin 14s linear infinite; }
+.anim-shimmer {
+  background-size: 200% 100%;
+  animation: shimmerBar 2.2s linear infinite;
+}
+.anim-cinema-float { animation: cinemaFloat 2.8s ease-out infinite; }
+.anim-siren { animation: sirenFlash 0.55s steps(1) infinite; }
 
 /* Pure CSS compositor-only animations */
 @keyframes floatLantern {

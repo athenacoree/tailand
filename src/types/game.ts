@@ -180,12 +180,60 @@ export interface CharacterAppearance {
   bodyPixelPaint?: string;
   bodyPixelBackPaint?: string;
 
+  // Ultra-detailed point-based 3D face sculpting (normalized rest-pose coordinates)
+  faceSculptPoints?: FaceSculptPoint[];
+  faceGloss?: number; // 0 - 1
+  faceSharpness?: number; // 0 - 1
+
+  // Muscular definition sliders (0 - 1)
+  muscleDefinition?: number;
+  absMuscle?: number;
+  shoulderMuscle?: number;
+  legMuscle?: number;
+
   // Companion pet equipped in city/home
   petId?: string;
 
   // Live expression & kawaii hand pose
   expression?: AvatarExpressionId;
   handPose?: HandPoseId;
+}
+
+export type FaceRegionId =
+  | 'all'
+  | 'nose'
+  | 'eyes'
+  | 'mouth'
+  | 'cheeks'
+  | 'jaw'
+  | 'brows'
+  | 'forehead'
+  | 'skin'
+  | 'muscles';
+
+export interface FaceSculptPoint {
+  id: string;
+  region: FaceRegionId;
+  label: string;
+  /** Normalized rest-pose vertex coordinates (same vRestNorm space used by the shader) */
+  nx: number;
+  ny: number;
+  nz: number;
+  /** Radius of influence in normalized coordinates (0.02 - 0.16) */
+  radius: number;
+  /** Local displacement / pull / stretch in X, Y, Z (-1.0 to +1.0) */
+  dx: number;
+  dy: number;
+  dz: number;
+  /** Radial inflate (+) or shrink (-) (-1.0 to +1.0) */
+  inflate: number;
+  /** Optional localized color tint & blend strength (0 - 1) */
+  color: string;
+  colorStrength: number;
+  /** Surface gloss / shine boost (0 - 1) */
+  gloss: number;
+  /** Edge contrast / sharpness boost (0 - 1) */
+  sharpness: number;
 }
 
 export interface OutfitItem {

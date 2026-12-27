@@ -4,9 +4,15 @@ import { HUSTLE_OPTIONS } from '../data/catalog';
 import { formatBaht } from '../hooks/useGameStore';
 import { GameState } from '../types/game';
 
+import type { ActionCinematicId } from '../three/actionCinematics';
+
 interface SocialViewProps {
   state: GameState;
-  onInteract: (contactId: string, action: 'chat' | 'gift' | 'marry' | 'adopt') => void;
+  onInteract: (
+    contactId: string,
+    action: 'chat' | 'gift' | 'marry' | 'adopt' | 'kiss' | 'betray' | 'intimacy' | 'apologize'
+  ) => void;
+  onTriggerCinematic?: (id: ActionCinematicId, partnerName?: string) => void;
   onAttemptHustle: (hustleId: string) => void;
   onExportSave: () => void;
   onImportSave: (json: string) => boolean;
@@ -17,6 +23,7 @@ type SocialSection = 'people' | 'visits' | 'risk' | 'backup';
 export const SocialView: React.FC<SocialViewProps> = ({
   state,
   onInteract,
+  onTriggerCinematic,
   onAttemptHustle,
   onExportSave,
   onImportSave,
@@ -130,11 +137,60 @@ export const SocialView: React.FC<SocialViewProps> = ({
                   >
                     <span>Detalle · 350 ฿</span>
                   </button>
+                  {person.role !== 'familia' && (
+                    <div className="grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInteract(person.id, 'kiss');
+                          if (onTriggerCinematic) onTriggerCinematic('kiss', person.name);
+                        }}
+                        className="bubble-pill-rose tap-spring h-8 rounded-full px-2 text-[10.5px] font-bold"
+                      >
+                        💋 Beso
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInteract(person.id, 'intimacy');
+                          if (onTriggerCinematic) onTriggerCinematic('intimacy', person.name);
+                        }}
+                        className="bubble-pill tap-spring h-8 rounded-full px-2 text-[10.5px] font-bold text-[#cb4a7c]"
+                      >
+                        🕯️ Íntimo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInteract(person.id, 'apologize');
+                          if (onTriggerCinematic) onTriggerCinematic('apologize', person.name);
+                        }}
+                        className="bubble-pill tap-spring h-8 rounded-full px-2 text-[10.5px] font-bold text-[#0B6E69]"
+                      >
+                        🙏 Wai
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInteract(person.id, 'betray');
+                          if (onTriggerCinematic) onTriggerCinematic('betray', person.name);
+                        }}
+                        className="bubble-pill tap-spring h-8 rounded-full px-2 text-[10.5px] font-bold text-rose-700"
+                      >
+                        💔 Traición
+                      </button>
+                    </div>
+                  )}
                   {person.role === 'pareja' && !isPartner && (
                     <button
                       type="button"
-                      onClick={() => onInteract(person.id, 'marry')}
-                      className="tap-spring inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+                      onClick={() => {
+                        onInteract(person.id, 'marry');
+                        if (person.affinity >= 80 && onTriggerCinematic) {
+                          onTriggerCinematic('marry', person.name);
+                        }
+                      }}
+                      className="bubble-pill-gold tap-spring inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold"
                     >
                       <Heart className="h-3.5 w-3.5" />
                       <span>Celebrar unión (requiere 80%)</span>
@@ -144,7 +200,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onInteract(person.id, 'adopt')}
-                      className="tap-spring inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-100 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+                      className="bubble-pill-gold tap-spring inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold"
                     >
                       <Users className="h-3.5 w-3.5" />
                       <span>Ampliar familia · {formatBaht(4500)}</span>

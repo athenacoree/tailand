@@ -44,7 +44,10 @@ export type DockMenuAction =
   | 'government'
   | 'hospital'
   | 'social'
-  | 'nextDay';
+  | 'nextDay'
+  | 'actions'
+  | 'properties'
+  | 'studio';
 
 export interface DockNotification {
   id: string;
@@ -80,6 +83,9 @@ interface MenuItemDef {
 
 // 13 functions -> clean pages of strictly 3 independent floating bubbles
 const MENU_ITEMS: MenuItemDef[] = [
+  { id: 'studio', label: 'Estudio Avatar 3D', icon: Shirt, accentClass: 'text-[#cb4a7c]' },
+  { id: 'actions', label: 'Escenas y Emociones', icon: Sparkles, accentClass: 'text-[#cb4a7c]' },
+  { id: 'properties', label: 'Propiedades y Renta', icon: Home, accentClass: 'text-[#C88A1E]' },
   { id: 'enter_university', label: 'Chula Univ. 3D', icon: GraduationCap, accentClass: 'text-[#DE5B8D]' },
   { id: 'enter_store', label: 'Tienda y autos', icon: Store, accentClass: 'text-[#C65341]' },
   { id: 'enter_park', label: 'Parque Lumpini 3D', icon: Trees, accentClass: 'text-[#0B6E69]' },
@@ -198,8 +204,8 @@ export const GlassNavDock: React.FC<GlassNavDockProps> = ({
               </div>
             ))}
             <div className="mt-2 grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={onRest} className="rounded-lg bg-[#0B6E69] px-2 py-1.5 text-[10px] font-semibold text-white">Descansar</button>
-              <button type="button" onClick={onSleep} className="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-semibold text-white">Siesta</button>
+              <button type="button" onClick={onRest} className="bubble-pill-primary tap-spring h-8 rounded-full px-2 text-[10px] font-bold">Descansar</button>
+              <button type="button" onClick={onSleep} className="bubble-pill tap-spring h-8 rounded-full px-2 text-[10px] font-bold text-slate-800">Siesta</button>
             </div>
           </section>
 

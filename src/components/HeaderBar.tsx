@@ -46,6 +46,9 @@ interface HeaderBarProps {
   onToggleAmbience?: () => void;
   phoneActive?: boolean;
   isHomeScene?: boolean;
+  onOpenActions?: () => void;
+  onOpenProperties?: () => void;
+  onOpenStudio?: () => void;
 }
 
 const SPEED_OPTIONS: { id: WalkSpeedMode; label: string; activeClass: string }[] = [
@@ -84,6 +87,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleAmbience,
   phoneActive = false,
   isHomeScene = false,
+  onOpenActions,
+  onOpenProperties,
+  onOpenStudio,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -154,7 +160,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onClick={onAdvanceDay}
             title="Siguiente día"
             aria-label="Avanzar al siguiente día"
-            className="tap-spring inline-flex h-8 items-center gap-1 rounded-full bg-[#0B6E69] px-2 text-[10px] font-semibold text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45 hover:bg-[#095955] whitespace-nowrap sm:h-11 sm:px-3.5"
+            className="bubble-pill-primary tap-spring inline-flex h-8 items-center gap-1 rounded-full px-2 text-[10px] font-bold whitespace-nowrap sm:h-11 sm:px-3.5"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Día +1</span>
@@ -166,9 +172,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             aria-label="Opciones rápidas: clima, velocidad y teléfono"
             aria-expanded={menuOpen}
             className={`tap-spring relative flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-11 sm:w-11 ${
-              menuOpen
-                ? 'bg-[#0B6E69] text-white shadow-[0_8px_22px_-8px_rgba(11,110,105,0.65)] ring-1 ring-white/45'
-                : 'nav-pill-glass text-slate-800 hover:bg-white'
+              menuOpen ? 'bubble-pill-primary' : 'bubble-pill text-slate-800'
             }`}
           >
             <MoreHorizontal className="h-[18px] w-[18px]" />
@@ -250,6 +254,47 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   🎙️ Alexa
                 </button>
               </div>
+            </div>
+          )}
+
+          {(onOpenStudio || onOpenActions || onOpenProperties) && (
+            <div className="grid grid-cols-3 gap-1">
+              {onOpenStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenStudio();
+                  }}
+                  className="bubble-pill-rose tap-spring flex h-9 items-center justify-center rounded-full text-[10px] font-bold"
+                >
+                  Estudio
+                </button>
+              )}
+              {onOpenActions && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenActions();
+                  }}
+                  className="bubble-pill-primary tap-spring flex h-9 items-center justify-center rounded-full text-[10px] font-bold"
+                >
+                  Escenas
+                </button>
+              )}
+              {onOpenProperties && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenProperties();
+                  }}
+                  className="bubble-pill-gold tap-spring flex h-9 items-center justify-center rounded-full text-[10px] font-bold"
+                >
+                  Bienes
+                </button>
+              )}
             </div>
           )}
 

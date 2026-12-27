@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowLeft, BedDouble, Grid, Lightbulb, LightbulbOff, MoreHorizontal, Move, RotateCcw, RotateCw, Shirt, Sofa, Store, Tv, X } from 'lucide-react';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OUTFITS } from '../data/worldMeta';
+import type { ActionCinematicId } from '../three/actionCinematics';
 import {
   dampAngle,
   animateCharacterIdle,
@@ -57,6 +59,9 @@ interface HomeInteriorScene3DProps {
   onExitHome: () => void;
   onOpenStore?: () => void;
   onBuyOrEquipOutfit?: (outfitId: string) => void;
+  onTriggerCinematic?: (id: ActionCinematicId) => void;
+  onOpenStudio?: () => void;
+  onOpenBuilder?: () => void;
 }
 
 const _dir = new THREE.Vector3();
@@ -125,6 +130,9 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
   onExitHome,
   onOpenStore,
   onBuyOrEquipOutfit,
+  onTriggerCinematic,
+  onOpenStudio,
+  onOpenBuilder,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<HomeInteriorHandles | null>(null);
@@ -581,6 +589,37 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     setSelectedFurnId(null);
     setEditFurnitureMode(false);
     scene.add(interior.root);
+
+    // Mount subtle real CC0 luxury decor GLBs so every renewed room feels modern and upscale
+    const gltfLoader = new GLTFLoader();
+    const mountDecor = (file: string, targetHeight: number, pos: [number, number, number], rotY = 0) => {
+      gltfLoader.load(
+        `${import.meta.env.BASE_URL}assets/furniture/${file}`,
+        (gltf) => {
+          const obj = gltf.scene;
+          const box = new THREE.Box3().setFromObject(obj);
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          const h = Math.max(0.05, sz.y);
+          obj.scale.setScalar(targetHeight / h);
+          const box2 = new THREE.Box3().setFromObject(obj);
+          obj.position.set(pos[0], pos[1] - box2.min.y, pos[2]);
+          obj.rotation.y = rotY;
+          interior.root.add(obj);
+        },
+        undefined,
+        () => undefined
+      );
+    };
+    if (activeRoom === 'sala' || activeRoom === 'cuarto' || activeRoom === 'comedor') {
+      mountDecor('furn_chandelier.glb', 0.72, [0, 3.02, -0.5]);
+    }
+    if (activeRoom === 'sala') {
+      mountDecor('furn_cat_tree.glb', 1.28, [interior.bounds.maxX - 0.85, 0, interior.bounds.minZ + 1.0], -0.45);
+    }
+    if (activeRoom === 'cocina') {
+      mountDecor('furn_bistro_table.glb', 0.76, [interior.bounds.maxX - 1.15, 0, interior.bounds.maxZ - 1.45]);
+    }
 
     // Subtle tap ripple ring on floor
     const ripple = new THREE.Mesh(
@@ -1132,13 +1171,13 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
     <div className="relative h-full w-full overflow-hidden">
       <div ref={mountRef} className="h-full w-full touch-none" />
 
-      {/* Clean minimal top-left controls: Exit + Room Tabs + Single grouped Opciones menu */}
-      <div className="fixed top-[56px] left-2 z-20 flex max-w-[calc(100vw-5.5rem)] flex-col items-start gap-1.5 sm:top-[68px]">
-        <div className="flex items-center gap-1.5">
+      {/* Unified Frosted Bubble Home Controls: Exit + Room Tabs + Acciones en Casa */}
+      <div className="fixed top-[56px] left-2 z-20 flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-1.5 sm:top-[68px]">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onExitHome}
-            className="nav-pill-glass tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-semibold text-slate-900 hover:bg-white sm:min-h-[36px] sm:px-3.5"
+            className="bubble-pill tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-3 text-[10.5px] font-bold sm:h-[36px] sm:px-3.5"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#0B6E69]" />
             <span>Ciudad</span>
@@ -1151,20 +1190,39 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
               setShowFloorPicker(false);
             }}
             aria-expanded={showOptionsMenu}
-            className={`tap-spring inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold transition-colors sm:min-h-[36px] sm:px-3.5 ${
-              showOptionsMenu
-                ? 'bg-[#0B6E69] text-white shadow-md'
-                : 'nav-pill-glass text-slate-800 hover:bg-white'
+            className={`tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-3 text-[10.5px] font-bold sm:h-[36px] sm:px-3.5 ${
+              showOptionsMenu ? 'bubble-pill-primary' : 'bubble-pill'
             }`}
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
             <span>Opciones</span>
           </button>
+
+          {onOpenStudio && (
+            <button
+              type="button"
+              onClick={onOpenStudio}
+              className="bubble-pill-rose tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-3 text-[10.5px] font-bold sm:h-[36px]"
+            >
+              <Shirt className="h-3.5 w-3.5" />
+              <span>Estudio</span>
+            </button>
+          )}
+
+          {onOpenBuilder && (
+            <button
+              type="button"
+              onClick={onOpenBuilder}
+              className="bubble-pill-gold tap-spring inline-flex h-[32px] items-center gap-1 rounded-full px-3 text-[10.5px] font-bold sm:h-[36px]"
+            >
+              <span>Construir</span>
+            </button>
+          )}
         </div>
 
         {/* Strictly mutually exclusive rooms: Sala, Cuarto, Cocina, Comedor, Baño */}
         <div
-          className="nav-pill-glass no-scrollbar flex max-w-[calc(100vw-1rem)] items-center gap-0 overflow-x-auto rounded-full p-0.5"
+          className="bubble-bar no-scrollbar flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto rounded-full p-1"
           role="tablist"
           aria-label="Habitaciones de la casa"
         >
@@ -1177,8 +1235,8 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveRoom(room.id)}
-                className={`tap-spring shrink-0 rounded-full px-2 py-1 text-[10px] font-bold transition-colors whitespace-nowrap sm:px-3 ${
-                  active ? 'bg-[#0B6E69] text-white shadow-sm' : 'text-slate-700 hover:bg-white/80'
+                className={`tap-spring shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors whitespace-nowrap sm:px-3 ${
+                  active ? 'bubble-pill-primary' : 'text-slate-700 hover:bg-white/75'
                 }`}
               >
                 {room.label}
@@ -1186,6 +1244,28 @@ export const HomeInteriorScene3D: React.FC<HomeInteriorScene3DProps> = ({
             );
           })}
         </div>
+
+        {/* Quick GTA-Style Home Action Bubbles */}
+        {onTriggerCinematic && (
+          <div className="no-scrollbar flex max-w-[calc(100vw-1rem)] items-center gap-1.5 overflow-x-auto py-0.5">
+            {([
+              { id: 'eat', label: '🍜 Comer' },
+              { id: 'bathroom', label: '🧻 Baño' },
+              { id: 'kiss', label: '💋 Beso' },
+              { id: 'intimacy', label: '🕯️ Íntimo' },
+              { id: 'apologize', label: '🙏 Wai' },
+            ] as { id: ActionCinematicId; label: string }[]).map((act) => (
+              <button
+                key={act.id}
+                type="button"
+                onClick={() => onTriggerCinematic(act.id)}
+                className="bubble-pill tap-spring inline-flex h-[30px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold whitespace-nowrap"
+              >
+                {act.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Grouped Opciones Popover (keeps home view super clean!) */}
