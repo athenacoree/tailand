@@ -643,13 +643,13 @@ export default function App() {
                 const near = (px: number, pz: number, radius = 8) => Math.hypot(x - px, z - pz) <= radius;
                 if (campaignBeat === 0 && near(-26, 8.5, 10)) {
                   setCampaignBeat(1);
-                  setCampaignLine('Han: «No voy a pedirte que confíes en mí. Niran desapareció y Mali conserva la única pista sobre lo que ocurrió aquella noche».' );
+                  setCampaignLine('Han: «No voy a pedirte que confíes en mí. Niran desapareció. Mali, que suele estar por la zona de Soi 13, conserva la única pista sobre lo que ocurrió aquella noche».' );
                 } else if (campaignBeat === 1 && near(4, -12, 9)) {
                   setCampaignBeat(2);
-                  setCampaignLine('Mali: «Niran no se fue por dinero. Alguien de dentro filtró el acuerdo. Reúne al grupo y escucha cada versión».' );
+                  setCampaignLine('Mali: «Niran no se fue por dinero. Alguien de dentro filtró el acuerdo. Busca a Kiet por la zona de Soi 15. Reúne al grupo y escucha cada versión».' );
                 } else if (campaignBeat === 2 && near(34, 20, 10)) {
                   setCampaignBeat(3);
-                  setCampaignLine('Kiet admite que el encargo terminó mal. La noche vuelve como un recuerdo cinematográfico: luces, confusión y una persecución ficticia. Lo importante no es cómo ocurrió, sino quién decidió abandonar al equipo.' );
+                  setCampaignLine('Kiet admite que el encargo terminó mal. La noche vuelve como un recuerdo cinematográfico: luces, confusión y una persecución ficticia. Han te espera por Soi 19. Lo importante no es cómo ocurrió, sino quién decidió abandonar al equipo.' );
                 } else if (campaignBeat === 3 && near(88, 4, 10)) {
                   setCampaignBeat(4);
                   setCampaignLine('Han: «Encontramos lo que quedaba del dinero. Ahora debes decidir: cumplir el trato con el equipo o quedártelo y romper nuestra confianza».' );
