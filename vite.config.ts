@@ -29,7 +29,7 @@ export default defineConfig(() => {
             'Simulador de vida diaria, cultura, mercados y parques 3D de Tailandia con carga bajo demanda por ciudad y soporte offline.',
           theme_color: '#0B6E69',
           background_color: '#EAF3F4',
-          display: 'standalone',
+          display: 'fullscreen',
           orientation: 'landscape',
           start_url: './',
           scope: './',

@@ -409,16 +409,19 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
     })();
 
+    const device = navigator as Navigator & { deviceMemory?: number };
+    const isLowEnd = isSoftwareGl || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) || (device.deviceMemory !== undefined && device.deviceMemory <= 4);
+
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: !isLowEnd,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isLowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.06 : 1.08;
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.enabled = !isLowEnd;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -459,8 +462,8 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     const keyLight = new THREE.DirectionalLight('#fff2d6', 2.0);
     keyLight.position.set(startX + 26, 42, startZ - 24);
     keyLight.target.position.set(startX, 0, startZ);
-    keyLight.castShadow = !isSoftwareGl;
-    const shadowSize = isSoftwareGl ? 512 : 2048;
+    keyLight.castShadow = !isLowEnd;
+    const shadowSize = isLowEnd ? 512 : 1536;
     keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     keyLight.shadow.radius = 2.5;
     keyLight.shadow.camera.near = 4;
@@ -481,7 +484,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     scene.add(sirenLight);
 
     // Build BOTH REAL Bangkok quadrants with hyper-detailed PBR ground, potholes, towering skyline, Hero Tuk-Tuks & botanical trees
-    const maxAniso = isSoftwareGl ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = isLowEnd ? 2 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
     const atmo = buildCompactBangkokAtmosphere(maxAniso);
     scene.add(atmo.group);
     atmo.setWeatherLighting(lightingRef.current, rainRef.current);
@@ -553,7 +556,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       };
       const ch = buildCompositeCharacter(look, 0.98);
       ch.group.position.set(rt.profile.homePos.x, 0, rt.profile.homePos.z);
-      ch.group.visible = Boolean(ch.realisticRoot);
+      ch.group.visible = Boolean(ch.realisticRoot) && ch.group.position.distanceTo(player.group.position) < 48;
       scene.add(ch.group);
       return { ch, look };
     });
@@ -691,6 +694,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     let wpWait = 2.0;
     let lastStreetLabel = '';
     let lastChipUpdate = 0;
+    let lastWeatherLightingKey = '';
 
     const animate = (now: number) => {
       if (disposed) return;
@@ -735,7 +739,11 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         bounceFill.intensity = 0.42;
       }
       renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.08 : 1.1;
-      atmo.setWeatherLighting(lightingRef.current, rainRef.current);
+      const weatherLightingKey = `${lightingRef.current}:${rainRef.current}`;
+      if (weatherLightingKey !== lastWeatherLightingKey) {
+        lastWeatherLightingKey = weatherLightingKey;
+        atmo.setWeatherLighting(lightingRef.current, rainRef.current);
+      }
 
       // Update traffic with player-safety braking & intersection lights!
       atmo.update(dt, elapsed, player.group.position);
@@ -951,6 +959,14 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
       const phaseKey = getSchedulePhase(lightingRef.current, elapsed);
       livingNpcChars.forEach(({ ch: npcChar }, idx) => {
         const rt = npcRuntimesRef.current[idx];
+        // NPCs outside the active neighborhood are dormant: no animation, pathfinding
+        // or per-frame AI work until the player approaches their area.
+        const npcDistance = npcChar.group.position.distanceTo(player.group.position);
+        const npcInRange = npcDistance < 48;
+        if (npcChar.group.visible !== (npcInRange && Boolean(npcChar.realisticRoot))) {
+          npcChar.group.visible = npcInRange && Boolean(npcChar.realisticRoot);
+        }
+        if (!npcInRange) return;
         if (selectedNpcIdxRef.current === idx) {
           npcChar.group.rotation.y = dampAngle(
             npcChar.group.rotation.y,
@@ -1228,6 +1244,9 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         posPublishTimerRef.current = 0;
         onPlayerPosition(player.group.position.x, player.group.position.z, player.group.rotation.y);
       }
+
+      // Only nearby sectors and sectors currently in the camera view stay active.
+      atmo.updateChunks(camera, player.group.position);
 
       renderer.render(scene, camera);
     };
