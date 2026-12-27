@@ -28,7 +28,6 @@ import { PURCHASABLE_LOTS } from './three/buildStudioCatalog';
 import { CityBuildingId, TabId } from './types/game';
 import { prepareGameAvatars, subscribeAvatarPreparation } from './three/realisticAvatarLoader';
 import { LoadingScreen } from './components/LoadingScreen';
-import { CampaignModeScreen, type GameEntryChoice } from './components/CampaignModeScreen';
 import { CampaignStoryOverlay } from './components/CampaignStoryOverlay';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
@@ -148,7 +147,6 @@ export default function App() {
 
   // Splash loading screen state backed by real avatar GLB preload progress
   const [showSplash, setShowSplash] = useState(true);
-  const [showCampaignSelect, setShowCampaignSelect] = useState(false);
   const [campaignActive, setCampaignActive] = useState(false);
   const [campaignBeat, setCampaignBeat] = useState(0);
   const [campaignLine, setCampaignLine] = useState('');
@@ -544,25 +542,17 @@ export default function App() {
         <LoadingScreen
           avatarPercent={avatarLoadPct}
           onFinish={() => setShowSplash(false)}
-          onCampaign={() => setShowCampaignSelect(true)}
-        />
-      )}
-      {showCampaignSelect && (
-        <CampaignModeScreen
-          onStart={(choice: GameEntryChoice) => {
+          onCampaign={() => {
+            setShowSplash(false);
+            setCampaignActive(true);
+            setCampaignBeat(0);
+            setCampaignLine('La lluvia cae sobre Bangkok. Han, tu antiguo socio, te llama: «Nos tendieron una trampa. El dinero del encargo desapareció y todos creen que fui yo. Necesito verte».');
+            setCampaignChoiceOpen(false);
             try {
               localStorage.setItem('sawasdee.gameEntryChoice.v1', JSON.stringify({
-                ...choice, startedAt: new Date().toISOString(),
-                chapter: choice.mode === 'campaign' ? 1 : null,
-                mission: choice.mode === 'campaign' ? 1 : null,
+                mode: 'campaign', archetype: 'underworld', startedAt: new Date().toISOString(), chapter: 1, mission: 1,
               }));
             } catch {}
-            const startUnderworld = choice.mode === 'campaign' && choice.archetype === 'underworld';
-            setCampaignActive(startUnderworld);
-            setCampaignBeat(0);
-            setCampaignLine(startUnderworld ? 'La lluvia cae sobre Bangkok. Han, tu antiguo socio, te llama: «Nos tendieron una trampa. El dinero del encargo desapareció y todos creen que fui yo. Necesito verte».' : '');
-            setCampaignChoiceOpen(false);
-            setShowCampaignSelect(false);
           }}
         />
       )}
