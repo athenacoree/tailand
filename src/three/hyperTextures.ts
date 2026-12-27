@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 export interface PbrTextureSet {
   map: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
   dispose: () => void;
 }
 
@@ -72,7 +72,8 @@ function finalizePbrSet(
   repeatX: number,
   repeatY: number,
   normalStrength: number,
-  anisotropy = 4
+  anisotropy = 4,
+  simplified = false
 ): PbrTextureSet {
   const map = new THREE.CanvasTexture(albedoCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -80,15 +81,27 @@ function finalizePbrSet(
   map.repeat.set(repeatX, repeatY);
   map.anisotropy = anisotropy;
 
-  const normalMap = heightToNormalMap(heightCanvas, normalStrength);
+  // Low-end mobile path: a flat 1×1 normal/roughness texture avoids a costly
+  // per-pixel normal-map generation and large GPU uploads while retaining the albedo detail.
+  const normalMap: THREE.Texture = simplified
+    ? new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, THREE.RGBAFormat)
+    : heightToNormalMap(heightCanvas, normalStrength);
   normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(repeatX, repeatY);
-  normalMap.anisotropy = anisotropy;
+  if (!simplified) {
+    normalMap.repeat.set(repeatX, repeatY);
+    normalMap.anisotropy = anisotropy;
+  }
+  normalMap.needsUpdate = true;
 
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  const roughnessMap: THREE.Texture = simplified
+    ? new THREE.DataTexture(new Uint8Array([220, 220, 220, 255]), 1, 1, THREE.RGBAFormat)
+    : new THREE.CanvasTexture(roughCanvas);
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.repeat.set(repeatX, repeatY);
-  roughnessMap.anisotropy = anisotropy;
+  if (!simplified) {
+    roughnessMap.repeat.set(repeatX, repeatY);
+    roughnessMap.anisotropy = anisotropy;
+  }
+  roughnessMap.needsUpdate = true;
 
   return {
     map,
@@ -107,8 +120,8 @@ function finalizePbrSet(
  * aggregate stone grit, tire wear tracks, dark repaired tar patches,
  * branching cracks, oil streaks, and subtle wet sheen variation.
  */
-export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 8): PbrTextureSet {
-  const size = 512;
+export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 8, simplified = false): PbrTextureSet {
+  const size = simplified ? 256 : 512;
   const rng = createRng(10110);
 
   const ac = document.createElement('canvas');
@@ -171,7 +184,7 @@ export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 
   }
 
   // Fine mineral aggregate stone speckle (gives real crispness at ground level!)
-  for (let i = 0; i < 24000; i++) {
+  for (let i = 0; i < (simplified ? 3500 : 24000); i++) {
     const x = rng() * size;
     const y = rng() * size;
     const s = rng() > 0.85 ? 2 : 1;
@@ -240,7 +253,7 @@ export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 
       y = ny;
     }
   };
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (simplified ? 3 : 9); i++) {
     drawCrack(rng() * size, rng() * size, rng() * Math.PI * 2, 55 + rng() * 95, 1.4 + rng() * 1.1);
   }
 
@@ -255,7 +268,7 @@ export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 
     aCtx.fill();
   }
 
-  return finalizePbrSet(ac, hc, rc, repeatX, repeatY, 2.8, anisotropy);
+  return finalizePbrSet(ac, hc, rc, repeatX, repeatY, 2.8, anisotropy, simplified);
 }
 
 /**
@@ -263,8 +276,8 @@ export function createHyperAsphaltPack(repeatX = 18, repeatY = 14, anisotropy = 
  * interlocking square pavers, deep dirty mortar seams, chipped tiles,
  * tropical moss/algae darkening near seams, oil spots & fine stone grain.
  */
-export function createHyperSidewalkPack(repeatX = 4, repeatY = 4, anisotropy = 8): PbrTextureSet {
-  const size = 512;
+export function createHyperSidewalkPack(repeatX = 4, repeatY = 4, anisotropy = 8, simplified = false): PbrTextureSet {
+  const size = simplified ? 256 : 512;
   const rng = createRng(22307);
 
   const ac = document.createElement('canvas');
@@ -338,7 +351,7 @@ export function createHyperSidewalkPack(repeatX = 4, repeatY = 4, anisotropy = 8
   }
 
   // Fine sandy aggregate grain + tropical grime splatters
-  for (let i = 0; i < 14000; i++) {
+  for (let i = 0; i < (simplified ? 2200 : 14000); i++) {
     const x = rng() * size;
     const y = rng() * size;
     const alpha = 0.08 + rng() * 0.14;
@@ -361,7 +374,7 @@ export function createHyperSidewalkPack(repeatX = 4, repeatY = 4, anisotropy = 8
     aCtx.fill();
   }
 
-  return finalizePbrSet(ac, hc, rc, repeatX, repeatY, 3.2, anisotropy);
+  return finalizePbrSet(ac, hc, rc, repeatX, repeatY, 3.2, anisotropy, simplified);
 }
 
 /** Realistic Pothole (Bache) Decal Texture with broken rim, exposed gravel & wet center */
