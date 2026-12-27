@@ -28,6 +28,7 @@ import { PURCHASABLE_LOTS } from './three/buildStudioCatalog';
 import { CityBuildingId, TabId } from './types/game';
 import { prepareGameAvatars, subscribeAvatarPreparation } from './three/realisticAvatarLoader';
 import { LoadingScreen } from './components/LoadingScreen';
+import { CampaignModeScreen, type GameEntryChoice } from './components/CampaignModeScreen';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const InzoiBangkokWorld3D = lazy(() =>
@@ -146,6 +147,7 @@ export default function App() {
 
   // Splash loading screen state backed by real avatar GLB preload progress
   const [showSplash, setShowSplash] = useState(true);
+  const [showCampaignSelect, setShowCampaignSelect] = useState(false);
   const [avatarLoadPct, setAvatarLoadPct] = useState(0);
 
   useEffect(() => {
@@ -536,7 +538,22 @@ export default function App() {
       {showSplash && (
         <LoadingScreen
           avatarPercent={avatarLoadPct}
-          onFinish={() => setShowSplash(false)}
+          onFinish={() => { setShowSplash(false); setShowCampaignSelect(true); }}
+        />
+      )}
+      {showCampaignSelect && (
+        <CampaignModeScreen
+          onStart={(choice: GameEntryChoice) => {
+            try {
+              localStorage.setItem('sawasdee.gameEntryChoice.v1', JSON.stringify({
+                ...choice,
+                startedAt: new Date().toISOString(),
+                chapter: 1,
+                mission: 1,
+              }));
+            } catch {}
+            setShowCampaignSelect(false);
+          }}
         />
       )}
       <PWAUpdateNotice />
