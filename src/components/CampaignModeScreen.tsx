@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BriefcaseBusiness, Crown, Heart, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, Crown, Heart, Shield, Sparkles } from 'lucide-react';
 
 export type CampaignArchetype = 'underworld' | 'romance' | 'police' | 'business' | 'student';
 export type GameEntryChoice =
@@ -112,7 +112,7 @@ export const CampaignModeScreen: React.FC<CampaignModeScreenProps> = ({ onStart 
 
           <section className="flex min-h-[360px] flex-col overflow-hidden rounded-3xl border border-amber-200/20 bg-[#111b25]/90 shadow-2xl">
             <div className="relative flex min-h-[155px] items-end overflow-hidden bg-[radial-gradient(ellipse_at_70%_20%,rgba(245,158,11,0.24),transparent_50%),linear-gradient(135deg,#26313a,#111923)] p-5">
-              <div className="absolute right-5 top-4 opacity-20">{React.cloneElement(story.icon as React.ReactElement, { className: 'h-24 w-24' })}</div>
+              <div className="absolute right-5 top-4 opacity-20 [&>svg]:h-24 [&>svg]:w-24">{story.icon}</div>
               <div className="relative">
                 <div className="text-[9px] font-black tracking-[0.24em] text-amber-300">HISTORIA SELECCIONADA</div>
                 <h2 className="mt-2 text-2xl font-black">{story.title}</h2>
