@@ -694,6 +694,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     let wpWait = 2.0;
     let lastStreetLabel = '';
     let lastChipUpdate = 0;
+    let lastWeatherLightingKey = '';
 
     const animate = (now: number) => {
       if (disposed) return;
@@ -738,7 +739,11 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         bounceFill.intensity = 0.42;
       }
       renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.08 : 1.1;
-      atmo.setWeatherLighting(lightingRef.current, rainRef.current);
+      const weatherLightingKey = `${lightingRef.current}:${rainRef.current}`;
+      if (weatherLightingKey !== lastWeatherLightingKey) {
+        lastWeatherLightingKey = weatherLightingKey;
+        atmo.setWeatherLighting(lightingRef.current, rainRef.current);
+      }
 
       // Update traffic with player-safety braking & intersection lights!
       atmo.update(dt, elapsed, player.group.position);
