@@ -538,7 +538,8 @@ export default function App() {
       {showSplash && (
         <LoadingScreen
           avatarPercent={avatarLoadPct}
-          onFinish={() => { setShowSplash(false); setShowCampaignSelect(true); }}
+          onFinish={() => setShowSplash(false)}
+          onCampaign={() => setShowCampaignSelect(true)}
         />
       )}
       {showCampaignSelect && (
@@ -548,8 +549,8 @@ export default function App() {
               localStorage.setItem('sawasdee.gameEntryChoice.v1', JSON.stringify({
                 ...choice,
                 startedAt: new Date().toISOString(),
-                chapter: 1,
-                mission: 1,
+                chapter: choice.mode === 'campaign' ? 1 : null,
+                mission: choice.mode === 'campaign' ? 1 : null,
               }));
             } catch {}
             setShowCampaignSelect(false);
