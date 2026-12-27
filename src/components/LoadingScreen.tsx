@@ -17,22 +17,30 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
       return false;
     }
   });
-  const [termsError, setTermsError] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [entering, setEntering] = useState(false);
 
   const toggleTerms = (checked: boolean) => {
     setTermsAccepted(checked);
-    setTermsError(false);
     try {
       localStorage.setItem(TERMS_STORAGE_KEY, checked ? 'true' : 'false');
     } catch {}
   };
 
   const handlePlay = () => {
-    if (!termsAccepted) {
-      setTermsError(true);
-      return;
+    // Android Chrome allows immersive fullscreen only when requested from a user gesture.
+    // Fullscreen is progressive enhancement: never block entering the game if unsupported.
+    try {
+      const fullscreen = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      void fullscreen?.catch(() => undefined);
+    } catch {
+      // The game remains playable in browsers that do not expose the Fullscreen API.
+    }
+    try {
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (value: string) => Promise<void> };
+      void orientation.lock?.('landscape').catch(() => undefined);
+    } catch {
+      // Orientation locking is optional and browser-dependent.
     }
     setEntering(true);
     window.setTimeout(onFinish, 320);
@@ -112,11 +120,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
 
         {/* Compact Terms acceptance right on the landing cover */}
         <label
-          className={`flex max-w-md cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2 text-[11.5px] transition ${
-            termsError
-              ? 'border-rose-400 bg-rose-950/75 text-rose-100'
-              : 'border-white/20 bg-black/45 text-white/90'
-          }`}
+          className="flex max-w-md cursor-pointer items-center gap-2.5 rounded-2xl border border-white/20 bg-black/45 px-3 py-2 text-[11.5px] text-white/90 transition"
         >
           <input
             type="checkbox"
@@ -128,9 +132,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
               termsAccepted
                 ? 'border-amber-300 bg-amber-300 text-slate-950'
-                : termsError
-                  ? 'border-rose-300 bg-transparent'
-                  : 'border-white/60 bg-white/10'
+                : 'border-white/60 bg-white/10'
             }`}
           >
             {termsAccepted && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -150,11 +152,6 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
             para entrar a Sawasdee.
           </span>
         </label>
-        {termsError && (
-          <p className="text-[11px] font-semibold text-rose-300">
-            Marca la casilla de términos antes de pulsar Play.
-          </p>
-        )}
       </div>
 
       {/* Subtle single-line preload bar at the very bottom edge (no second loading page!) */}
