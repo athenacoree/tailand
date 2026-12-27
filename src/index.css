@@ -16,6 +16,16 @@
 
 @layer base {
   html,
+  body,
+  #root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html,
   body {
     font-family: var(--font-sans);
     color: var(--ink-primary);
@@ -336,4 +346,20 @@
   .float-bubble {
     transition: none !important;
   }
+}
+
+
+/* Android/PWA immersive game viewport: use every available pixel and avoid page bounce. */
+html:fullscreen,
+html:fullscreen body,
+html:fullscreen #root {
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
