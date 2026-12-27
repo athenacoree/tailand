@@ -169,13 +169,12 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     REAL_BANGKOK_STREETS;
 
   // === HYPER-DETAILED PBR ASPHALT (Normal + Roughness + Aggregate + Cracks + Tar Patches) ===
-  const asphaltPack = createHyperAsphaltPack(20, 16, maxAnisotropy);
+  const lowEnd = maxAnisotropy <= 2;
+  const asphaltPack = createHyperAsphaltPack(20, 16, maxAnisotropy, lowEnd);
   pbrDisposables.push(asphaltPack.dispose);
   const roadMat = new THREE.MeshStandardMaterial({
     map: asphaltPack.map,
-    normalMap: asphaltPack.normalMap,
-    normalScale: new THREE.Vector2(1.15, 1.15),
-    roughnessMap: asphaltPack.roughnessMap,
+    ...(lowEnd ? {} : { normalMap: asphaltPack.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: asphaltPack.roughnessMap }),
     color: '#d4dce6',
     roughness: 0.92,
     metalness: 0.08,
@@ -185,7 +184,7 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
   const asphaltFloor = new THREE.Mesh(new THREE.PlaneGeometry(310, 240), roadMat);
   asphaltFloor.rotation.x = -Math.PI / 2;
   asphaltFloor.position.set(46, 0.0, -2);
-  asphaltFloor.receiveShadow = true;
+  asphaltFloor.receiveShadow = !lowEnd;
   group.add(asphaltFloor);
   walkableMeshes.push(asphaltFloor);
 
@@ -374,13 +373,11 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
   });
 
   // === HYPER-DETAILED WEATHERED BANGKOK SIDEWALKS (Pavers + Cracks + Moss + Normal + Bollards) ===
-  const sidewalkPack = createHyperSidewalkPack(4, 4, maxAnisotropy);
+  const sidewalkPack = createHyperSidewalkPack(4, 4, maxAnisotropy, lowEnd);
   pbrDisposables.push(sidewalkPack.dispose);
   const swMat = new THREE.MeshStandardMaterial({
     map: sidewalkPack.map,
-    normalMap: sidewalkPack.normalMap,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    roughnessMap: sidewalkPack.roughnessMap,
+    ...(lowEnd ? {} : { normalMap: sidewalkPack.normalMap, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: sidewalkPack.roughnessMap }),
     roughness: 0.9,
     metalness: 0.04,
   });
