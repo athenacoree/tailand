@@ -151,6 +151,24 @@ export default function App() {
   const [campaignBeat, setCampaignBeat] = useState(0);
   const [campaignLine, setCampaignLine] = useState('');
   const [campaignChoiceOpen, setCampaignChoiceOpen] = useState(false);
+
+  const persistCampaignProgress = (
+    beat: number,
+    line: string,
+    extra: Record<string, unknown> = {}
+  ) => {
+    try {
+      const previous = JSON.parse(localStorage.getItem('sawasdee.underworld.chapter1.v1') || '{}');
+      localStorage.setItem('sawasdee.underworld.chapter1.v1', JSON.stringify({
+        ...previous,
+        chapter: 1,
+        beat,
+        line,
+        updatedAt: new Date().toISOString(),
+        ...extra,
+      }));
+    } catch {}
+  };
   const [avatarLoadPct, setAvatarLoadPct] = useState(0);
 
   useEffect(() => {
@@ -543,15 +561,27 @@ export default function App() {
           avatarPercent={avatarLoadPct}
           onFinish={() => setShowSplash(false)}
           onCampaign={() => {
+            const opening = 'La lluvia cae sobre Bangkok. Han, tu antiguo socio, te llama: «Nos tendieron una trampa. El dinero del encargo desapareció y todos creen que fui yo. Mali espera por Soi 13. Encuéntrala; ella sabe algo».';
+            let saved: { beat?: number; line?: string; outcome?: string; crewTrust?: number } | null = null;
+            try {
+              saved = JSON.parse(localStorage.getItem('sawasdee.underworld.chapter1.v1') || 'null');
+            } catch {}
+            const resumeBeat = saved && Number.isInteger(saved.beat) ? Math.max(1, Math.min(5, saved.beat as number)) : 1;
+            const resumeLine = saved?.line || (saved?.outcome === 'honor'
+              ? 'Han: «Cumpliste tu palabra. No olvidaremos eso. Pero todavía tenemos que descubrir quién nos tendió la trampa».'
+              : saved?.outcome === 'betray'
+                ? 'Mali: «Elegiste quedarte con el dinero. Ahora cada uno tendrá que decidir si vuelve a confiar en ti».'
+                : opening);
             setShowSplash(false);
             setCampaignActive(true);
-            setCampaignBeat(1);
-            setCampaignLine('La lluvia cae sobre Bangkok. Han, tu antiguo socio, te llama: «Nos tendieron una trampa. El dinero del encargo desapareció y todos creen que fui yo. Mali espera por Soi 13. Encuéntrala; ella sabe algo».');
-            setCampaignChoiceOpen(false);
+            setCampaignBeat(resumeBeat);
+            setCampaignLine(resumeLine);
+            setCampaignChoiceOpen(resumeBeat === 4 && !saved?.outcome);
             try {
               localStorage.setItem('sawasdee.gameEntryChoice.v1', JSON.stringify({
                 mode: 'campaign', archetype: 'underworld', startedAt: new Date().toISOString(), chapter: 1, mission: 1,
               }));
+              if (!saved) persistCampaignProgress(1, opening);
             } catch {}
           }}
         />
@@ -632,15 +662,21 @@ export default function App() {
                 if (!campaignActive || campaignChoiceOpen) return;
                 const near = (px: number, pz: number, radius = 8) => Math.hypot(x - px, z - pz) <= radius;
                 if (campaignBeat === 1 && near(4, -12, 9)) {
+                  const line = 'Mali: «Niran no desapareció por casualidad. La noche del encargo recibió una llamada antes que nadie. No sé quién lo llamó, pero guardó una nota para ti. Kiet puede explicar el resto».';
                   setCampaignBeat(2);
-                  setCampaignLine('Mali: «Niran no se fue por dinero. Alguien de dentro filtró el acuerdo. Busca a Kiet por la zona de Soi 15. Reúne al grupo y escucha cada versión».');
+                  setCampaignLine(line);
+                  persistCampaignProgress(2, line);
                 } else if (campaignBeat === 2 && near(34, 20, 10)) {
+                  const line = 'Kiet: «Han cree que fui yo. Pero aquella noche todos tomamos decisiones y nadie contó la historia completa. Niran intentó detenerlo todo. Si quieres respuestas, habla con Han en Soi 19».';
                   setCampaignBeat(3);
-                  setCampaignLine('Kiet admite que el encargo terminó mal. La noche vuelve como un recuerdo cinematográfico: luces, confusión y una persecución ficticia. Han te espera por Soi 19. Lo importante no es cómo ocurrió, sino quién decidió abandonar al equipo.');
+                  setCampaignLine(line);
+                  persistCampaignProgress(3, line);
                 } else if (campaignBeat === 3 && near(88, 4, 10)) {
+                  const line = 'Han: «Ya escuchaste a Mali y a Kiet. No voy a decidir por ti. Queda una parte del dinero y el equipo espera que cumplas lo prometido. ¿Qué clase de líder vas a ser?»';
                   setCampaignBeat(4);
-                  setCampaignLine('Han: «Encontramos lo que quedaba del dinero. Ahora debes decidir: cumplir el trato con el equipo o quedártelo y romper nuestra confianza».');
+                  setCampaignLine(line);
                   setCampaignChoiceOpen(true);
+                  persistCampaignProgress(4, line);
                 }
               }}
             />
@@ -940,14 +976,19 @@ export default function App() {
           line={campaignLine}
           choiceOpen={campaignChoiceOpen}
           onChoice={(choice) => {
+            const crewTrust = choice === 'honor' ? 75 : 12;
+            const line = choice === 'honor'
+              ? 'Han guarda silencio unos segundos. Mali asiente y Kiet deja el dinero sobre la mesa. «Cumpliste tu palabra. Seguimos juntos, pero primero encontraremos quién nos traicionó». La confianza del grupo ha crecido.'
+              : 'Han aparta la mirada. Mali se marcha sin despedirse y Kiet deja su parte sobre la mesa. «El dinero es tuyo. La confianza no». El grupo se divide y tendrás que afrontar las consecuencias.';
             setCampaignChoiceOpen(false);
             setCampaignBeat(5);
-            setCampaignLine(choice === 'honor'
-              ? 'Final del capítulo: cumples el acuerdo. Mali y Kiet aceptan seguir contigo, aunque la confianza tendrá que reconstruirse.'
-              : 'Final del capítulo: te quedas con el dinero. El grupo se marcha y Han deja claro que la traición tendrá consecuencias.');
-            try { localStorage.setItem('sawasdee.underworld.chapter1.v1', JSON.stringify({ outcome: choice, completedAt: new Date().toISOString() })); } catch {}
+            setCampaignLine(line);
+            persistCampaignProgress(5, line, { outcome: choice, crewTrust, completedAt: new Date().toISOString() });
           }}
-          onDismiss={() => setCampaignLine('')}
+          onDismiss={() => {
+            setCampaignLine('');
+            persistCampaignProgress(campaignBeat, '');
+          }}
         />
       )}
       <OfflineToast />
