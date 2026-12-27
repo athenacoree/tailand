@@ -936,15 +936,23 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     }
 
     if (btsTrainHolder.obj) {
-      btsTrainHolder.x += safeDt * 7.2;
-      if (btsTrainHolder.x > 152) btsTrainHolder.x = -54;
-      btsTrainHolder.obj.position.x = btsTrainHolder.x;
+      const nearTrain = !playerPos || Math.abs(btsTrainHolder.x - playerPos.x) < 72;
+      btsTrainHolder.obj.visible = nearTrain;
+      if (nearTrain) {
+        btsTrainHolder.x += safeDt * 7.2;
+        if (btsTrainHolder.x > 152) btsTrainHolder.x = -54;
+        btsTrainHolder.obj.position.x = btsTrainHolder.x;
+      }
     }
     if (canalBoatHolder.obj) {
-      canalBoatHolder.x -= safeDt * 1.9;
-      if (canalBoatHolder.x < -54) canalBoatHolder.x = 148;
-      canalBoatHolder.obj.position.x = canalBoatHolder.x;
-      canalBoatHolder.obj.position.y = 0.05 + Math.sin(elapsed * 2.1) * 0.04;
+      const nearBoat = !playerPos || Math.hypot(canalBoatHolder.x - playerPos.x, canalZ - playerPos.z) < 72;
+      canalBoatHolder.obj.visible = nearBoat;
+      if (nearBoat) {
+        canalBoatHolder.x -= safeDt * 1.9;
+        if (canalBoatHolder.x < -54) canalBoatHolder.x = 148;
+        canalBoatHolder.obj.position.x = canalBoatHolder.x;
+        canalBoatHolder.obj.position.y = 0.05 + Math.sin(elapsed * 2.1) * 0.04;
+      }
     }
   };
 
