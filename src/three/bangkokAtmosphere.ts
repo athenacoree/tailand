@@ -878,14 +878,25 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     const safeDt = Math.min(dt, 0.05);
     const ewGreen = Math.sin(elapsed * 0.32) > -0.15;
 
-    for (let i = 0; i < traffic.length; i++) {
-      const v = traffic[i];
+    // Only simulate vehicles in the player's active neighborhood. Distant traffic
+    // sleeps until the player approaches, reducing both AI work and draw calls.
+    const activeTraffic = playerPos
+      ? traffic.filter((v) => v.group.position.distanceToSquared(playerPos) < 72 * 72)
+      : traffic;
+    const activeSet = new Set(activeTraffic);
+    traffic.forEach((v) => {
+      const shouldShow = activeSet.has(v);
+      if (v.group.visible !== shouldShow) v.group.visible = shouldShow;
+    });
+
+    for (let i = 0; i < activeTraffic.length; i++) {
+      const v = activeTraffic[i];
       let targetSpeed = v.baseSpeed;
       const myPos = v.axis === 'x' ? v.group.position.x : v.group.position.z;
 
-      for (let j = 0; j < traffic.length; j++) {
+      for (let j = 0; j < activeTraffic.length; j++) {
         if (i === j) continue;
-        const o = traffic[j];
+        const o = activeTraffic[j];
         if (o.axis !== v.axis || o.dir !== v.dir || Math.abs(o.laneCoord - v.laneCoord) > 1.8) continue;
         const otherPos = o.axis === 'x' ? o.group.position.x : o.group.position.z;
         const ahead = (otherPos - myPos) * v.dir;
