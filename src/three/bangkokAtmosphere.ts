@@ -1009,7 +1009,7 @@ export function buildCompactBangkokAtmosphere(maxAnisotropy = 4): BangkokAtmosph
     chunkProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     chunkFrustum.setFromProjectionMatrix(chunkProjection);
     for (const chunk of spatialChunks) {
-      const distance = Math.sqrt(chunk.bounds.distanceToPoint(playerPos));
+      const distance = chunk.bounds.distanceToPoint(playerPos);
       const inPlayerBubble = distance < 68;
       const inView = distance < 150 && chunkFrustum.intersectsSphere(chunk.bounds);
       const active = inPlayerBubble || inView;
