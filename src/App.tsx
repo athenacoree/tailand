@@ -28,6 +28,7 @@ import { PURCHASABLE_LOTS } from './three/buildStudioCatalog';
 import { CityBuildingId, TabId } from './types/game';
 import { prepareGameAvatars, subscribeAvatarPreparation } from './three/realisticAvatarLoader';
 import { LoadingScreen } from './components/LoadingScreen';
+import { CampaignStoryOverlay } from './components/CampaignStoryOverlay';
 
 // Strictly mutually exclusive lazy-loaded 3D rooms (City, Park, Fairground, Home, and Store NEVER load together)
 const InzoiBangkokWorld3D = lazy(() =>
@@ -146,6 +147,10 @@ export default function App() {
 
   // Splash loading screen state backed by real avatar GLB preload progress
   const [showSplash, setShowSplash] = useState(true);
+  const [campaignActive, setCampaignActive] = useState(false);
+  const [campaignBeat, setCampaignBeat] = useState(0);
+  const [campaignLine, setCampaignLine] = useState('');
+  const [campaignChoiceOpen, setCampaignChoiceOpen] = useState(false);
   const [avatarLoadPct, setAvatarLoadPct] = useState(0);
 
   useEffect(() => {
@@ -537,6 +542,18 @@ export default function App() {
         <LoadingScreen
           avatarPercent={avatarLoadPct}
           onFinish={() => setShowSplash(false)}
+          onCampaign={() => {
+            setShowSplash(false);
+            setCampaignActive(true);
+            setCampaignBeat(1);
+            setCampaignLine('La lluvia cae sobre Bangkok. Han, tu antiguo socio, te llama: «Nos tendieron una trampa. El dinero del encargo desapareció y todos creen que fui yo. Mali espera por Soi 13. Encuéntrala; ella sabe algo».');
+            setCampaignChoiceOpen(false);
+            try {
+              localStorage.setItem('sawasdee.gameEntryChoice.v1', JSON.stringify({
+                mode: 'campaign', archetype: 'underworld', startedAt: new Date().toISOString(), chapter: 1, mission: 1,
+              }));
+            } catch {}
+          }}
         />
       )}
       <PWAUpdateNotice />
@@ -610,7 +627,22 @@ export default function App() {
                 setMoodLabel(label);
                 setMoodColor(color);
               }}
-              onPlayerPosition={multiplayer.publishPosition}
+              onPlayerPosition={(x, z, rotation) => {
+                multiplayer.publishPosition(x, z, rotation);
+                if (!campaignActive || campaignChoiceOpen) return;
+                const near = (px: number, pz: number, radius = 8) => Math.hypot(x - px, z - pz) <= radius;
+                if (campaignBeat === 1 && near(4, -12, 9)) {
+                  setCampaignBeat(2);
+                  setCampaignLine('Mali: «Niran no se fue por dinero. Alguien de dentro filtró el acuerdo. Busca a Kiet por la zona de Soi 15. Reúne al grupo y escucha cada versión».');
+                } else if (campaignBeat === 2 && near(34, 20, 10)) {
+                  setCampaignBeat(3);
+                  setCampaignLine('Kiet admite que el encargo terminó mal. La noche vuelve como un recuerdo cinematográfico: luces, confusión y una persecución ficticia. Han te espera por Soi 19. Lo importante no es cómo ocurrió, sino quién decidió abandonar al equipo.');
+                } else if (campaignBeat === 3 && near(88, 4, 10)) {
+                  setCampaignBeat(4);
+                  setCampaignLine('Han: «Encontramos lo que quedaba del dinero. Ahora debes decidir: cumplir el trato con el equipo o quedártelo y romper nuestra confianza».');
+                  setCampaignChoiceOpen(true);
+                }
+              }}
             />
           </Suspense>
         ) : activeScene === 'regional' && activeCityId !== 'bangkok' ? (
@@ -903,6 +935,21 @@ export default function App() {
         />
       )}
 
+      {campaignActive && campaignLine && (
+        <CampaignStoryOverlay
+          line={campaignLine}
+          choiceOpen={campaignChoiceOpen}
+          onChoice={(choice) => {
+            setCampaignChoiceOpen(false);
+            setCampaignBeat(5);
+            setCampaignLine(choice === 'honor'
+              ? 'Final del capítulo: cumples el acuerdo. Mali y Kiet aceptan seguir contigo, aunque la confianza tendrá que reconstruirse.'
+              : 'Final del capítulo: te quedas con el dinero. El grupo se marcha y Han deja claro que la traición tendrá consecuencias.');
+            try { localStorage.setItem('sawasdee.underworld.chapter1.v1', JSON.stringify({ outcome: choice, completedAt: new Date().toISOString() })); } catch {}
+          }}
+          onDismiss={() => setCampaignLine('')}
+        />
+      )}
       <OfflineToast />
 
       {resourceDownloadsOpen && (

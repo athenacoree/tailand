@@ -410,18 +410,20 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     })();
 
     const device = navigator as Navigator & { deviceMemory?: number };
-    const isLowEnd = isSoftwareGl || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4) || (device.deviceMemory !== undefined && device.deviceMemory <= 4);
+    // Only software-rendered WebGL is treated as a hard low-quality fallback.
+    // CPU core count and reported RAM must not downgrade visual fidelity on real GPUs.
+    const isLowEnd = isSoftwareGl;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowEnd,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(isLowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(isLowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = lightingRef.current === 'night' ? 1.06 : 1.08;
-    renderer.shadowMap.enabled = !isLowEnd;
+    renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -462,8 +464,8 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     const keyLight = new THREE.DirectionalLight('#fff2d6', 2.0);
     keyLight.position.set(startX + 26, 42, startZ - 24);
     keyLight.target.position.set(startX, 0, startZ);
-    keyLight.castShadow = !isLowEnd;
-    const shadowSize = isLowEnd ? 512 : 1536;
+    keyLight.castShadow = !isSoftwareGl;
+    const shadowSize = isSoftwareGl ? 512 : 2048;
     keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     keyLight.shadow.radius = 2.5;
     keyLight.shadow.camera.near = 4;
@@ -484,7 +486,7 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
     scene.add(sirenLight);
 
     // Build BOTH REAL Bangkok quadrants with hyper-detailed PBR ground, potholes, towering skyline, Hero Tuk-Tuks & botanical trees
-    const maxAniso = isLowEnd ? 2 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = isSoftwareGl ? 4 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const atmo = buildCompactBangkokAtmosphere(maxAniso);
     scene.add(atmo.group);
     atmo.setWeatherLighting(lightingRef.current, rainRef.current);
