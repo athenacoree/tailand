@@ -17,23 +17,26 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
       return false;
     }
   });
-  const [termsError, setTermsError] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [entering, setEntering] = useState(false);
 
   const toggleTerms = (checked: boolean) => {
     setTermsAccepted(checked);
-    setTermsError(false);
     try {
       localStorage.setItem(TERMS_STORAGE_KEY, checked ? 'true' : 'false');
     } catch {}
   };
 
   const handlePlay = () => {
-    if (!termsAccepted) {
-      setTermsError(true);
-      return;
+    if (entering) return;
+
+    // Android Chrome allows immersive fullscreen only when requested directly
+    // from a user gesture. If the browser does not support it, the game still opens.
+    const root = document.documentElement;
+    if (!document.fullscreenElement && typeof root.requestFullscreen === 'function') {
+      void root.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
     }
+
     setEntering(true);
     window.setTimeout(onFinish, 320);
   };
@@ -150,11 +153,6 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
             para entrar a Sawasdee.
           </span>
         </label>
-        {termsError && (
-          <p className="text-[11px] font-semibold text-rose-300">
-            Marca la casilla de términos antes de pulsar Play.
-          </p>
-        )}
       </div>
 
       {/* Subtle single-line preload bar at the very bottom edge (no second loading page!) */}
