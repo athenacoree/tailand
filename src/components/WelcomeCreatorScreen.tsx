@@ -117,7 +117,7 @@ export const WelcomeCreatorScreen: React.FC<WelcomeCreatorScreenProps> = ({
           <div className="flex items-center gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B6E69] text-lg font-black text-white shadow-lg shadow-teal-900/15">S</div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#0B6E69]">Sawasdee Life 3D</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#0B6E69]">Sawasdee</div>
               <div className="text-[10px] text-slate-500">{t('tagline')}</div>
             </div>
           </div>
