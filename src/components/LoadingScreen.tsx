@@ -3,13 +3,14 @@ import { Check, Info, Play, ShieldCheck, X } from 'lucide-react';
 
 interface LoadingScreenProps {
   onFinish: () => void;
+  onCampaign: () => void;
   avatarPercent?: number;
 }
 
 const COVER_IMAGE_URL = './assets/aistudio/file_0000000013e4921093abb8b359f9f0ab_fbcd4c36.png';
 const TERMS_STORAGE_KEY = 'sawasdee.termsAccepted.v1';
 
-export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPercent = 0 }) => {
+export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, onCampaign, avatarPercent = 0 }) => {
   const [termsAccepted, setTermsAccepted] = useState<boolean>(() => {
     try {
       return localStorage.getItem(TERMS_STORAGE_KEY) === 'true';
@@ -107,6 +108,13 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onFinish, avatarPe
           >
             <Play className="h-4 w-4 fill-current" />
             <span>Play</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCampaign}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/80 bg-amber-300/15 px-7 text-sm font-extrabold tracking-[0.1em] text-amber-100 uppercase shadow-lg transition hover:border-amber-100 hover:bg-amber-300/25"
+          >
+            <span>Modo campaña</span>
           </button>
           <button
             type="button"
