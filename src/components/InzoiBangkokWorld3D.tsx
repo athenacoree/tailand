@@ -1245,6 +1245,9 @@ export const InzoiBangkokWorld3D: React.FC<InzoiBangkokWorld3DProps> = ({
         onPlayerPosition(player.group.position.x, player.group.position.z, player.group.rotation.y);
       }
 
+      // Only nearby sectors and sectors currently in the camera view stay active.
+      atmo.updateChunks(camera, player.group.position);
+
       renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(animate);
